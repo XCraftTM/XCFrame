@@ -20,6 +20,8 @@ public final class ClientNetwork {
 
     private final Map<PacketType<?>, Consumer<Packet>> handlers = new HashMap<>();
     private IntConsumer mismatchHandler = version -> { };
+    /** Packet types already logged once per game session, for support logs. */
+    private final java.util.Set<PacketType<?>> seen = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     @SuppressWarnings("unchecked")
     public <T extends Packet> void on(PacketType<T> type, Consumer<T> handler) {
@@ -35,7 +37,10 @@ public final class ClientNetwork {
             CustomPacketPayload.Type<XCPayload> type = XCPayload.type(packetType);
             if (packetType.direction() == Direction.TO_CLIENT) {
                 PayloadTypeRegistry.clientboundPlay().register(type, XCPayload.codec(type, packetType.maxPayload()));
-                ClientPlayNetworking.registerGlobalReceiver(type, (payload, context) -> receive(packetType, payload));
+                if (!ClientPlayNetworking.registerGlobalReceiver(type,
+                        (payload, context) -> receive(packetType, payload))) {
+                    XCFrameClient.LOGGER.error("Could not register receiver for {}", type.id());
+                }
             } else {
                 PayloadTypeRegistry.serverboundPlay().register(type, XCPayload.codec(type, packetType.maxPayload()));
             }
@@ -43,6 +48,9 @@ public final class ClientNetwork {
     }
 
     private void receive(PacketType<?> type, XCPayload payload) {
+        if (seen.add(type)) {
+            XCFrameClient.LOGGER.info("First {} packet from the server ({} bytes)", type.name(), payload.data().length);
+        }
         Consumer<Packet> handler = handlers.get(type);
         if (handler == null) {
             return;

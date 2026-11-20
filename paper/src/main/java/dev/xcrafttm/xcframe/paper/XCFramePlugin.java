@@ -109,11 +109,22 @@ public final class XCFramePlugin extends JavaPlugin {
     }
 
     private void startFallback() {
-        fallback = null;
+        closeFallback();
         if (config.fallbackEnabled()) {
             fallback = FallbackLoader.load(this, frames, library);
         }
         tracker.fallback(fallback);
+    }
+
+    private void closeFallback() {
+        if (fallback instanceof AutoCloseable closeable) {
+            try {
+                closeable.close();
+            } catch (Exception e) {
+                getLogger().log(Level.WARNING, "Closing the map fallback failed", e);
+            }
+        }
+        fallback = null;
     }
 
     private void startWeb() {
@@ -158,6 +169,7 @@ public final class XCFramePlugin extends JavaPlugin {
         if (tracker != null) {
             Bukkit.getOnlinePlayers().forEach(tracker::clear);
         }
+        closeFallback();
         if (network != null) {
             network.unregister();
         }

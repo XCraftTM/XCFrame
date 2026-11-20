@@ -4,3 +4,49 @@ main: dev.xcrafttm.xcframe.paper.XCFramePlugin
 api-version: '26.3'
 description: Images and GIFs on any wall, HD for players with the XCFrame mod.
 authors: [Erik]
+dependencies:
+  server:
+    packetevents:
+      load: BEFORE
+      required: false
+      join-classpath: true
+permissions:
+  xcframe.use:
+    description: Use /xcf at all (help, library, info, list).
+    default: true
+  xcframe.place:
+    description: Place frames from the library, get the wand.
+    default: true
+  xcframe.place.url:
+    description: Place frames straight from image links.
+    default: true
+  xcframe.upload:
+    description: Upload images (mod screen and web page).
+    default: true
+  xcframe.remove.own:
+    description: Remove your own frames.
+    default: true
+  xcframe.edit.own:
+    description: Edit your own frames (right-click editor and edit commands).
+    default: true
+  xcframe.remove.any:
+    description: Remove any frame, and /xcf remove radius.
+    default: op
+  xcframe.edit.any:
+    description: Edit any frame.
+    default: op
+  xcframe.admin:
+    description: Reload, library delete, list other players, no limits.
+    default: op
+    children:
+      xcframe.use: true
+      xcframe.place: true
+      xcframe.place.url: true
+      xcframe.upload: true
+      xcframe.remove.own: true
+      xcframe.remove.any: true
+      xcframe.edit.own: true
+      xcframe.edit.any: true
+  xcframe.limit.vip:
+    description: Use the "vip" limits from config.yml (add more groups there).
+    default: false

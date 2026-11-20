@@ -184,6 +184,9 @@ public final class XCFrameClient implements ClientModInitializer {
         if (server.helloSent() || !network.canSend(Packets.HELLO)) {
             return;
         }
+        LOGGER.info("Server supports XCFrame, sending hello (receiving {} XCFrame channels)",
+                net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.getReceived().stream()
+                        .filter(id -> id.getNamespace().equals(XCFrameConstants.NAMESPACE)).count());
         server.helloSent(true);
         network.send(new HelloPacket(version, config.maxTextureSize));
         LOGGER.debug("Sent hello");

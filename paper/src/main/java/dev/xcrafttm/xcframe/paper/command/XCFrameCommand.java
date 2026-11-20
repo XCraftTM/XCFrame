@@ -189,6 +189,15 @@ public final class XCFrameCommand {
                 .then(Commands.literal("upload")
                         .requires(s -> s.getSender().hasPermission(Permissions.UPLOAD))
                         .executes(player((p, ctx) -> upload(p))))
+                .then(Commands.literal("debug")
+                        .requires(s -> s.getSender().hasPermission(Permissions.ADMIN))
+                        .then(Commands.argument("player", StringArgumentType.word())
+                                .suggests((ctx, b) -> {
+                                    Bukkit.getOnlinePlayers().forEach(p -> b.suggest(p.getName()));
+                                    return b.buildFuture();
+                                })
+                                .executes(ctx -> debug(ctx.getSource().getSender(),
+                                        StringArgumentType.getString(ctx, "player")))))
                 .then(Commands.literal("reload")
                         .requires(s -> s.getSender().hasPermission(Permissions.ADMIN))
                         .executes(ctx -> {
@@ -471,6 +480,23 @@ public final class XCFrameCommand {
         }
         library.delete(media);
         msg().send(sender, "library.deleted", Messages.arg("name", media.name()));
+        return Command.SINGLE_SUCCESS;
+    }
+
+    /** Support output: what the server knows about a player's client. */
+    private int debug(CommandSender sender, String name) {
+        Player target = Bukkit.getPlayerExact(name);
+        if (target == null) {
+            msg().send(sender, "player.unknown", Messages.arg("player", name));
+            return 0;
+        }
+        var session = plugin.sessions().get(target);
+        long channels = target.getListeningPluginChannels().stream()
+                .filter(c -> c.startsWith(dev.xcrafttm.xcframe.common.XCFrameConstants.NAMESPACE + ":")).count();
+        sender.sendMessage(Component.text("XCFrame debug " + target.getName() + ": state="
+                + (session == null ? "none" : session.state()) + ", mod=" + (session == null ? "" : session.modVersion())
+                + ", xcframe channels the client listens on=" + channels + ", visible frames="
+                + (session == null ? 0 : session.visible().size()) + ", world=" + (session == null ? "" : session.world())));
         return Command.SINGLE_SUCCESS;
     }
 
