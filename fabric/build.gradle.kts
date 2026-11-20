@@ -1,0 +1,46 @@
+plugins {
+    id("net.fabricmc.fabric-loom")
+}
+
+base {
+    archivesName.set("XCFrame-Fabric")
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    // 26.x ships unobfuscated with Mojang names: no mappings line, plain implementation instead of modImplementation.
+    minecraft("com.mojang:minecraft:${property("minecraft_version")}")
+    implementation("net.fabricmc:fabric-loader:${property("loader_version")}")
+    implementation("net.fabricmc.fabric-api:fabric-api:${property("fabric_api_version")}")
+
+    implementation(project(":common"))
+    include(project(":common"))
+}
+
+loom {
+    runs {
+        named("client") {
+            runDir = "../run/client"
+        }
+        named("server") {
+            ideConfigGenerated(false)
+        }
+    }
+}
+
+tasks.processResources {
+    val props = mapOf(
+        "version" to project.version.toString(),
+        "minecraft_version" to project.property("minecraft_version").toString(),
+        "loader_version" to project.property("loader_version").toString(),
+    )
+    inputs.properties(props)
+    filesMatching("fabric.mod.json") { expand(props) }
+    from(rootProject.file("assets/icon/xcframe-128.png")) {
+        into("assets/xcframe")
+        rename { "icon.png" }
+    }
+}

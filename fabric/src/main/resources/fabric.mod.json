@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "xcframe",
+  "version": "${version}",
+  "name": "XCFrame",
+  "description": "Shows XCFrame images and GIFs from the server in full resolution.",
+  "authors": ["Erik"],
+  "license": "All-Rights-Reserved",
+  "icon": "assets/xcframe/icon.png",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["dev.xcrafttm.xcframe.fabric.XCFrameClient"]
+  },
+  "depends": {
+    "fabricloader": ">=${loader_version}",
+    "minecraft": "~${minecraft_version}",
+    "java": ">=25",
+    "fabric-api": "*"
+  }
+}

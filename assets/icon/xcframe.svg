@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <!-- XCFrame icon: a picture frame with an image inside. Flat style, aqua accent on dark. -->
+  <defs>
+    <clipPath id="picture">
+      <rect x="108" y="132" width="296" height="248" rx="12"/>
+    </clipPath>
+  </defs>
+  <rect x="0" y="0" width="512" height="512" rx="96" fill="#0e1a22"/>
+  <!-- Hanging hook -->
+  <path d="M256 56 L196 110 M256 56 L316 110" stroke="#2ee6d6" stroke-width="12" stroke-linecap="round" fill="none"/>
+  <circle cx="256" cy="56" r="14" fill="#2ee6d6"/>
+  <!-- Frame -->
+  <rect x="80" y="104" width="352" height="304" rx="28" fill="#2ee6d6"/>
+  <!-- Picture: sky, sun, two hills -->
+  <g clip-path="url(#picture)">
+    <rect x="108" y="132" width="296" height="248" fill="#12303a"/>
+    <circle cx="334" cy="198" r="30" fill="#f4fbfb"/>
+    <polygon points="70,400 196,222 330,400" fill="#1fa79b"/>
+    <polygon points="200,400 304,266 440,400" fill="#2ee6d6"/>
+  </g>
+</svg>

@@ -1,0 +1,6 @@
+# The wrapper script must keep LF endings or it breaks in Git Bash / Linux.
+gradlew text eol=lf
+*.bat text eol=crlf
+*.jar binary
+*.png binary
+*.sh text eol=lf

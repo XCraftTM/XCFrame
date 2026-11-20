@@ -1,0 +1,6 @@
+name: XCFrame
+version: '${version}'
+main: dev.xcrafttm.xcframe.paper.XCFramePlugin
+api-version: '26.3'
+description: Images and GIFs on any wall, HD for players with the XCFrame mod.
+authors: [Erik]
