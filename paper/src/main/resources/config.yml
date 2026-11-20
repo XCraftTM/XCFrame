@@ -1,0 +1,77 @@
+# XCFrame configuration. Reload with /xcf reload (web server port changes need a restart).
+
+# Language of chat messages: en or de. The texts live in messages_<language>.yml in this folder.
+language: en
+
+media:
+  # Longer side of stored images in pixels. Larger images are scaled down on import.
+  max-pixel-size: 2048
+  # Largest source file (URL download or upload) in MiB.
+  max-file-size-mb: 16
+  # Largest accepted source size per side before scaling, protects against "decompression bombs".
+  max-source-pixel-size: 8192
+  # Formats accepted on import. Stored files are always PNG, JPEG or GIF.
+  allowed-formats: [png, jpeg, gif, bmp, webp]
+  gif:
+    # Longer side of stored GIF frames in pixels (HD clients keep every frame in GPU memory).
+    max-pixel-size: 1024
+    max-frames: 300
+    # Upper bound for frames × width × height of a stored GIF. Bigger GIFs are scaled down to fit.
+    max-total-pixels: 40000000
+
+url:
+  # Only these domains (and their subdomains) may be used for URL imports. Empty = any public host.
+  allowed-domains: []
+  timeout-seconds: 15
+  max-redirects: 3
+
+network:
+  # How long to wait for the mod's hello after join before showing the map version.
+  handshake-timeout-ms: 3000
+  # Media send rate per player for modded clients, in KiB per second.
+  send-rate-kib: 512
+  # Frames within this many blocks of a player are shown to them.
+  view-distance: 96
+
+placement:
+  # Width in blocks when /xcf place gets no size. The height follows the image's aspect ratio.
+  default-width: 3
+  # Fit mode for new frames: stretch, fit or fill.
+  default-fit: fit
+  # How far players can target a wall or frame with commands, in blocks.
+  reach: 32
+
+uploads:
+  # Uploads (mod screen and web page together) per player per minute.
+  per-minute: 3
+
+web:
+  # Small upload page for players without the mod. Needs its own port (on Pterodactyl an extra allocation).
+  enabled: false
+  bind: 0.0.0.0
+  port: 8765
+  # Address players open in their browser, e.g. http://play.example.com:8765
+  public-url: "http://localhost:8765"
+  token-minutes: 10
+
+fallback:
+  # Map-quality frames (packet-only fake item frames) for players without the mod. Needs PacketEvents.
+  enabled: true
+  # Floyd-Steinberg dithering for the map colours (looks better, costs a little CPU once per image).
+  dithering: true
+  # GIFs with more frames are shown with fewer, evenly picked frames on vanilla clients.
+  gif-max-frames: 60
+
+# Limits per group. A player gets the highest value of every group they have the permission
+# xcframe.limit.<group> for; "default" applies to everyone. Admins (xcframe.admin) have no limits.
+limits:
+  default:
+    max-frames: 20
+    max-width: 16
+    max-height: 16
+    max-file-size-mb: 8
+  vip:
+    max-frames: 60
+    max-width: 32
+    max-height: 32
+    max-file-size-mb: 16

@@ -1,0 +1,99 @@
+# XCFrame Chat-Texte (MiniMessage, https://docs.advntr.dev/minimessage/format.html).
+# <prefix> fügt den Präfix unten ein. Platzhalter wie <name> füllt das Plugin aus.
+prefix: "<gradient:#2ee6d6:#7af0ff><b>XCFrame</b></gradient> <#b8a8ff>»</#b8a8ff>"
+
+help: |-
+  <prefix> <#7af0ff>Bilder und GIFs an jeder Wand</#7af0ff>
+    <#ffd27a>/xcf place</#ffd27a> <white><name|url> [BxH]</white> <#b8a8ff>· Bild an die Wand, auf die du schaust</#b8a8ff>
+    <#ffd27a>/xcf wand</#ffd27a> <#b8a8ff>· Rechteck auswählen, dann</#b8a8ff> <#ffd27a>/xcf place</#ffd27a>
+    <#ffd27a>/xcf library</#ffd27a> <#b8a8ff>· alle Bilder, zum Platzieren anklicken</#b8a8ff>
+    <#ffd27a>/xcf upload</#ffd27a> <#b8a8ff>· eigene Datei im Browser hochladen</#b8a8ff>
+    <#ffd27a>/xcf info</#ffd27a><#b8a8ff>,</#b8a8ff> <#ffd27a>remove</#ffd27a><#b8a8ff>,</#b8a8ff> <#ffd27a>resize</#ffd27a> <white>BxH</white><#b8a8ff>,</#b8a8ff> <#ffd27a>move</#ffd27a> <white><richtung> [blöcke]</white>
+    <#ffd27a>/xcf rotate</#ffd27a><#b8a8ff>,</#b8a8ff> <#ffd27a>fit</#ffd27a> <white><stretch|fit|fill></white><#b8a8ff>,</#b8a8ff> <#ffd27a>light</#ffd27a> <white><world|bright></white><#b8a8ff>,</#b8a8ff> <#ffd27a>set</#ffd27a> <white><name|url></white>
+    <#ffd27a>/xcf list</#ffd27a> <#b8a8ff>· deine Rahmen</#b8a8ff>
+    <#b8a8ff>Mit der XCFrame-Mod: Rechtsklick auf ein Bild öffnet den Editor.</#b8a8ff>
+
+no-permission: "<prefix> <#ff7a7a>Das darfst du nicht.</#ff7a7a>"
+players-only: "<prefix> <#ff7a7a>Nur Spieler können das benutzen.</#ff7a7a>"
+player.unknown: "<prefix> <#ff7a7a>Spieler <white><player></white> ist unbekannt.</#ff7a7a>"
+
+mod.outdated: "<prefix> <#ffd27a>Deine XCFrame-Mod ist zu alt für diesen Server (Protokoll <client>, Server <server>). Bitte aktualisiere sie. Du siehst vorerst die Karten-Version.</#ffd27a>"
+mod.newer: "<prefix> <#ffd27a>Deine XCFrame-Mod ist neuer als das Plugin auf diesem Server (Protokoll <client>, Server <server>). Du siehst vorerst die Karten-Version.</#ffd27a>"
+
+wand.name: "<gradient:#2ee6d6:#7af0ff><b>XCFrame-Zauberstab</b></gradient>"
+wand.lore-left: "<#b8a8ff>Linksklick:</#b8a8ff> <white>Ecke 1</white>"
+wand.lore-right: "<#b8a8ff>Rechtsklick:</#b8a8ff> <white>Ecke 2</white>"
+wand.lore-place: "<#b8a8ff>Danach:</#b8a8ff> <#ffd27a>/xcf place <name|url></#ffd27a>"
+wand.given: "<prefix> <#7dffb0>Hier ist dein Zauberstab.</#7dffb0> <#b8a8ff>Links- und Rechtsklick auf zwei Ecken einer Wand.</#b8a8ff>"
+wand.corner1: "<prefix> <#7af0ff>Ecke 1</#7af0ff> <white><x> <y> <z></white>"
+wand.corner2: "<prefix> <#7af0ff>Ecke 2</#7af0ff> <white><x> <y> <z></white>"
+wand.ready: "<prefix> <#7dffb0>Auswahl fertig:</#7dffb0> <white><size> Blöcke</white> <#b8a8ff>· jetzt</#b8a8ff> <#ffd27a>/xcf place <name|url></#ffd27a>"
+wand.not-plane: "<prefix> <#ff7a7a>Beide Ecken müssen auf derselben flachen Wandseite liegen.</#ff7a7a>"
+wand.incomplete: "<prefix> <#ff7a7a>Deine Auswahl ist unvollständig oder nicht auf einer Wand. Setze beide Ecken neu.</#ff7a7a>"
+
+place.no-target: "<prefix> <#ff7a7a>Schau zuerst auf eine Wand, einen Boden oder eine Decke.</#ff7a7a>"
+place.loading: "<prefix> <#7af0ff>Bild wird geladen ...</#7af0ff>"
+place.done: "<prefix> <#7dffb0>Platziert:</#7dffb0> <white><name></white> <#b8a8ff>·</#b8a8ff> <white><size> Blöcke</white>"
+
+media.unknown: "Kein Bild mit diesem Namen. Nimm einen Namen aus /xcf library oder einen Link."
+media.unknown-chat: "<prefix> <#ff7a7a>Kein Bild mit diesem Namen.</#ff7a7a> <#b8a8ff>Siehe</#b8a8ff> <#ffd27a>/xcf library</#ffd27a>"
+media.no-url-permission: "Du darfst nur Bilder aus der Bibliothek nehmen, keine Links."
+media.failed: "<prefix> <#ff7a7a>Bild nicht nutzbar:</#ff7a7a> <white><reason></white>"
+
+limit.frames: "<prefix> <#ff7a7a>Du hast schon so viele Rahmen, wie du darfst (<limit>).</#ff7a7a>"
+limit.size: "<prefix> <#ff7a7a>Das ist zu groß. Dein Limit sind <limit> Blöcke.</#ff7a7a>"
+
+frame.none: "<prefix> <#ff7a7a>Schau zuerst auf ein XCFrame-Bild.</#ff7a7a>"
+frame.gone: "<prefix> <#ff7a7a>Diesen Rahmen gibt es nicht mehr.</#ff7a7a>"
+edit.bad-size: "<prefix> <#ff7a7a>Diese Größe geht nicht.</#ff7a7a>"
+edit.too-far: "<prefix> <#ff7a7a>So weit kann der Rahmen nicht von seinem Wandblock weg.</#ff7a7a>"
+edit.unchanged: "<prefix> <#7af0ff>Nichts geändert.</#7af0ff>"
+edit.done: "<prefix> <#7dffb0>Geändert:</#7dffb0> <white><name></white> <#b8a8ff>·</#b8a8ff> <white><size> Blöcke</white>"
+remove.done: "<prefix> <#7dffb0>Entfernt:</#7dffb0> <white><name></white>"
+remove.radius: "<prefix> <#7dffb0><white><count></white> Rahmen im Umkreis von <white><radius></white> Blöcken entfernt.</#7dffb0>"
+
+info.frame: |-
+  <prefix> <#7af0ff>Rahmen</#7af0ff> <white><name></white>
+    <#b8a8ff>Bild:</#b8a8ff> <white><pixels> px</white> <#ffd27a><type>, <frames> Bild(er)</#ffd27a>
+    <#b8a8ff>Größe:</#b8a8ff> <white><size> Blöcke</white> <#b8a8ff>· Modus</#b8a8ff> <white><fit></white> <#b8a8ff>· gedreht</#b8a8ff> <white><rotation>°</white>
+    <#b8a8ff>Platziert von:</#b8a8ff> <white><owner></white> <#ffd27a><placed></#ffd27a>
+    <#b8a8ff>Hochgeladen von:</#b8a8ff> <white><uploader></white>
+    <#b8a8ff>Quelle:</#b8a8ff> <white><source></white>
+    <#b8a8ff>Hash:</#b8a8ff> <white><hash>…</white>
+
+list.header: "<prefix> <#7af0ff>Rahmen von</#7af0ff> <white><player></white> <#b8a8ff>·</#b8a8ff> <white><count></white><#b8a8ff>/</#b8a8ff><white><max></white>"
+list.entry: "  <#ffd27a><index>.</#ffd27a> <white><name></white> <#b8a8ff>in</#b8a8ff> <white><world></white> <#b8a8ff>bei</#b8a8ff> <white><x> <y> <z></white> <#b8a8ff>·</#b8a8ff> <white><size></white>"
+list.hover: "<#7af0ff>Klicken, um dorthin zu teleportieren</#7af0ff>"
+
+library.header: "<prefix> <#7af0ff>Bibliothek</#7af0ff> <#b8a8ff>·</#b8a8ff> <white><count></white> <#b8a8ff>Bilder, die neuesten</#b8a8ff> <white><shown></white><#b8a8ff>:</#b8a8ff>"
+library.entry: "  <#ffd27a>»</#ffd27a> <white><name></white> <#b8a8ff><type> <pixels> · von</#b8a8ff> <white><uploader></white>"
+library.hover: "<#7af0ff>Klicken, um es an die Wand zu hängen, auf die du schaust</#7af0ff>"
+library.bad-name: "<prefix> <#ff7a7a>Namen bestehen aus a-z, 0-9, - und _ (bis 32 Zeichen) und müssen frei sein.</#ff7a7a>"
+library.renamed: "<prefix> <#7dffb0>Umbenannt:</#7dffb0> <white><old></white> <#b8a8ff>heißt jetzt</#b8a8ff> <white><name></white>"
+library.in-use: "<prefix> <#ff7a7a><name> wird noch von einem Rahmen benutzt.</#ff7a7a>"
+library.deleted: "<prefix> <#7dffb0><white><name></white> aus der Bibliothek gelöscht.</#7dffb0>"
+
+fit.unknown: "<prefix> <#ff7a7a>Modi:</#ff7a7a> <white>stretch, fit, fill</white>"
+size.invalid: "<prefix> <#ff7a7a>Schreibe die Größe als</#ff7a7a> <white>BxH</white><#ff7a7a>, z. B.</#ff7a7a> <white>8x4.5</white>"
+move.unknown: "<prefix> <#ff7a7a>Richtungen:</#ff7a7a> <white>up, down, left, right</white>"
+light.unknown: "<prefix> <#ff7a7a>Licht:</#ff7a7a> <white>world</white> <#ff7a7a>oder</#ff7a7a> <white>bright</white>"
+
+upload.too-big: "Die Datei ist zu groß (Limit <max> MiB)."
+upload.rate-limit: "Zu viele Uploads. Warte eine Minute und versuch es dann nochmal."
+upload.rate-limit-chat: "<prefix> <#ff7a7a>Zu viele Uploads. Warte eine Minute und versuch es dann nochmal.</#ff7a7a>"
+upload.broken: "Der Upload kam beschädigt an. Bitte nochmal versuchen."
+upload.failed: "Upload fehlgeschlagen: <reason>"
+upload.done: "Hochgeladen als \"<name>\"."
+upload.done-chat: "<prefix> <#7dffb0>Hochgeladen als</#7dffb0> <white><name></white> <#b8a8ff>· platzieren mit</#b8a8ff> <#ffd27a>/xcf place <name></#ffd27a>"
+upload.web-off: "<prefix> <#ff7a7a>Die Upload-Seite ist auf diesem Server ausgeschaltet.</#ff7a7a>"
+upload.link: "<prefix> <#7dffb0><u>Hier klicken, um ein Bild hochzuladen</u></#7dffb0> <#b8a8ff>· der Link geht einmal, <minutes> Minuten lang</#b8a8ff>"
+
+reload.done: "<prefix> <#7dffb0>Konfiguration und Texte neu geladen.</#7dffb0>"
+
+web.title: "XCFrame Upload"
+web.intro: "Wähle ein Bild oder GIF oder zieh es hierher. Es landet in der gemeinsamen Bibliothek des Servers."
+web.drop: "Datei hierher ziehen oder klicken zum Auswählen"
+web.sending: "Wird hochgeladen ..."
+web.error: "Da ist etwas schiefgelaufen. Bitte nochmal versuchen."
+web.expired-title: "Dieser Link ist abgelaufen"
+web.expired: "Upload-Links gehen nur einmal und nur ein paar Minuten. Gib /xcf upload im Spiel ein für einen neuen."

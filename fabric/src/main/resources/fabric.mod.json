@@ -4,17 +4,27 @@
   "version": "${version}",
   "name": "XCFrame",
   "description": "Shows XCFrame images and GIFs from the server in full resolution.",
-  "authors": ["Erik"],
+  "authors": [
+    "Erik"
+  ],
   "license": "All-Rights-Reserved",
   "icon": "assets/xcframe/icon.png",
   "environment": "client",
   "entrypoints": {
-    "client": ["dev.xcrafttm.xcframe.fabric.XCFrameClient"]
+    "client": [
+      "dev.xcrafttm.xcframe.fabric.XCFrameClient"
+    ],
+    "modmenu": [
+      "dev.xcrafttm.xcframe.fabric.ui.ModMenuIntegration"
+    ]
   },
   "depends": {
     "fabricloader": ">=${loader_version}",
     "minecraft": "~${minecraft_version}",
     "java": ">=25",
     "fabric-api": "*"
+  },
+  "suggests": {
+    "modmenu": "*"
   }
 }

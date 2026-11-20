@@ -8,3 +8,4 @@ testserver/
 run/
 build-log.txt
 client-log.txt
+gensources-log.txt

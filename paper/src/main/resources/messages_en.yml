@@ -1,0 +1,99 @@
+# XCFrame chat texts (MiniMessage, https://docs.advntr.dev/minimessage/format.html).
+# <prefix> inserts the prefix below. Placeholders like <name> are filled in by the plugin.
+prefix: "<gradient:#2ee6d6:#7af0ff><b>XCFrame</b></gradient> <#b8a8ff>»</#b8a8ff>"
+
+help: |-
+  <prefix> <#7af0ff>Images and GIFs on any wall</#7af0ff>
+    <#ffd27a>/xcf place</#ffd27a> <white><name|url> [WxH]</white> <#b8a8ff>· put an image on the wall you look at</#b8a8ff>
+    <#ffd27a>/xcf wand</#ffd27a> <#b8a8ff>· select a rectangle, then</#b8a8ff> <#ffd27a>/xcf place</#ffd27a>
+    <#ffd27a>/xcf library</#ffd27a> <#b8a8ff>· all images, click one to place it</#b8a8ff>
+    <#ffd27a>/xcf upload</#ffd27a> <#b8a8ff>· upload your own file in the browser</#b8a8ff>
+    <#ffd27a>/xcf info</#ffd27a><#b8a8ff>,</#b8a8ff> <#ffd27a>remove</#ffd27a><#b8a8ff>,</#b8a8ff> <#ffd27a>resize</#ffd27a> <white>WxH</white><#b8a8ff>,</#b8a8ff> <#ffd27a>move</#ffd27a> <white><dir> [blocks]</white>
+    <#ffd27a>/xcf rotate</#ffd27a><#b8a8ff>,</#b8a8ff> <#ffd27a>fit</#ffd27a> <white><stretch|fit|fill></white><#b8a8ff>,</#b8a8ff> <#ffd27a>light</#ffd27a> <white><world|bright></white><#b8a8ff>,</#b8a8ff> <#ffd27a>set</#ffd27a> <white><name|url></white>
+    <#ffd27a>/xcf list</#ffd27a> <#b8a8ff>· your frames</#b8a8ff>
+    <#b8a8ff>With the XCFrame mod: right-click a frame to edit it.</#b8a8ff>
+
+no-permission: "<prefix> <#ff7a7a>You are not allowed to do that.</#ff7a7a>"
+players-only: "<prefix> <#ff7a7a>Only players can use this.</#ff7a7a>"
+player.unknown: "<prefix> <#ff7a7a>Player <white><player></white> is unknown.</#ff7a7a>"
+
+mod.outdated: "<prefix> <#ffd27a>Your XCFrame mod is too old for this server (protocol <client>, server <server>). Please update it. You see the map version for now.</#ffd27a>"
+mod.newer: "<prefix> <#ffd27a>Your XCFrame mod is newer than this server's plugin (protocol <client>, server <server>). You see the map version for now.</#ffd27a>"
+
+wand.name: "<gradient:#2ee6d6:#7af0ff><b>XCFrame Wand</b></gradient>"
+wand.lore-left: "<#b8a8ff>Left-click:</#b8a8ff> <white>Corner 1</white>"
+wand.lore-right: "<#b8a8ff>Right-click:</#b8a8ff> <white>Corner 2</white>"
+wand.lore-place: "<#b8a8ff>Then:</#b8a8ff> <#ffd27a>/xcf place <name|url></#ffd27a>"
+wand.given: "<prefix> <#7dffb0>Here is your wand.</#7dffb0> <#b8a8ff>Left-click and right-click two corners on one wall.</#b8a8ff>"
+wand.corner1: "<prefix> <#7af0ff>Corner 1</#7af0ff> <white><x> <y> <z></white>"
+wand.corner2: "<prefix> <#7af0ff>Corner 2</#7af0ff> <white><x> <y> <z></white>"
+wand.ready: "<prefix> <#7dffb0>Selection ready:</#7dffb0> <white><size> blocks</white> <#b8a8ff>· now</#b8a8ff> <#ffd27a>/xcf place <name|url></#ffd27a>"
+wand.not-plane: "<prefix> <#ff7a7a>Both corners must be on the same flat wall face.</#ff7a7a>"
+wand.incomplete: "<prefix> <#ff7a7a>Your wand selection is incomplete or not on one wall. Set both corners again.</#ff7a7a>"
+
+place.no-target: "<prefix> <#ff7a7a>Look at a wall, floor or ceiling first.</#ff7a7a>"
+place.loading: "<prefix> <#7af0ff>Loading the image ...</#7af0ff>"
+place.done: "<prefix> <#7dffb0>Placed</#7dffb0> <white><name></white> <#b8a8ff>·</#b8a8ff> <white><size> blocks</white>"
+
+media.unknown: "No image with that name. Use a name from /xcf library or a link."
+media.unknown-chat: "<prefix> <#ff7a7a>No image with that name.</#ff7a7a> <#b8a8ff>See</#b8a8ff> <#ffd27a>/xcf library</#ffd27a>"
+media.no-url-permission: "You may only use images from the library, not links."
+media.failed: "<prefix> <#ff7a7a>Could not use that image:</#ff7a7a> <white><reason></white>"
+
+limit.frames: "<prefix> <#ff7a7a>You already have the most frames you may have (<limit>).</#ff7a7a>"
+limit.size: "<prefix> <#ff7a7a>That is too big. Your limit is <limit> blocks.</#ff7a7a>"
+
+frame.none: "<prefix> <#ff7a7a>Look at an XCFrame image first.</#ff7a7a>"
+frame.gone: "<prefix> <#ff7a7a>That frame does not exist any more.</#ff7a7a>"
+edit.bad-size: "<prefix> <#ff7a7a>That size is not possible.</#ff7a7a>"
+edit.too-far: "<prefix> <#ff7a7a>The frame cannot move that far from its wall block.</#ff7a7a>"
+edit.unchanged: "<prefix> <#7af0ff>Nothing changed.</#7af0ff>"
+edit.done: "<prefix> <#7dffb0>Updated</#7dffb0> <white><name></white> <#b8a8ff>·</#b8a8ff> <white><size> blocks</white>"
+remove.done: "<prefix> <#7dffb0>Removed</#7dffb0> <white><name></white>"
+remove.radius: "<prefix> <#7dffb0>Removed <white><count></white> frames within <white><radius></white> blocks.</#7dffb0>"
+
+info.frame: |-
+  <prefix> <#7af0ff>Frame</#7af0ff> <white><name></white>
+    <#b8a8ff>Image:</#b8a8ff> <white><pixels> px</white> <#ffd27a><type>, <frames> frame(s)</#ffd27a>
+    <#b8a8ff>Size:</#b8a8ff> <white><size> blocks</white> <#b8a8ff>· fit</#b8a8ff> <white><fit></white> <#b8a8ff>· rotated</#b8a8ff> <white><rotation>°</white>
+    <#b8a8ff>Placed by:</#b8a8ff> <white><owner></white> <#ffd27a><placed></#ffd27a>
+    <#b8a8ff>Uploaded by:</#b8a8ff> <white><uploader></white>
+    <#b8a8ff>Source:</#b8a8ff> <white><source></white>
+    <#b8a8ff>Hash:</#b8a8ff> <white><hash>…</white>
+
+list.header: "<prefix> <#7af0ff>Frames of</#7af0ff> <white><player></white> <#b8a8ff>·</#b8a8ff> <white><count></white><#b8a8ff>/</#b8a8ff><white><max></white>"
+list.entry: "  <#ffd27a><index>.</#ffd27a> <white><name></white> <#b8a8ff>in</#b8a8ff> <white><world></white> <#b8a8ff>at</#b8a8ff> <white><x> <y> <z></white> <#b8a8ff>·</#b8a8ff> <white><size></white>"
+list.hover: "<#7af0ff>Click to teleport there</#7af0ff>"
+
+library.header: "<prefix> <#7af0ff>Library</#7af0ff> <#b8a8ff>·</#b8a8ff> <white><count></white> <#b8a8ff>images, newest</#b8a8ff> <white><shown></white><#b8a8ff>:</#b8a8ff>"
+library.entry: "  <#ffd27a>»</#ffd27a> <white><name></white> <#b8a8ff><type> <pixels> · by</#b8a8ff> <white><uploader></white>"
+library.hover: "<#7af0ff>Click to place it on the wall you look at</#7af0ff>"
+library.bad-name: "<prefix> <#ff7a7a>Names use a-z, 0-9, - and _ (up to 32), and must be free.</#ff7a7a>"
+library.renamed: "<prefix> <#7dffb0>Renamed</#7dffb0> <white><old></white> <#b8a8ff>to</#b8a8ff> <white><name></white>"
+library.in-use: "<prefix> <#ff7a7a><name> is still used by a frame.</#ff7a7a>"
+library.deleted: "<prefix> <#7dffb0>Deleted</#7dffb0> <white><name></white> <#7dffb0>from the library.</#7dffb0>"
+
+fit.unknown: "<prefix> <#ff7a7a>Fit modes:</#ff7a7a> <white>stretch, fit, fill</white>"
+size.invalid: "<prefix> <#ff7a7a>Write the size as</#ff7a7a> <white>WxH</white><#ff7a7a>, e.g.</#ff7a7a> <white>8x4.5</white>"
+move.unknown: "<prefix> <#ff7a7a>Directions:</#ff7a7a> <white>up, down, left, right</white>"
+light.unknown: "<prefix> <#ff7a7a>Lighting:</#ff7a7a> <white>world</white> <#ff7a7a>or</#ff7a7a> <white>bright</white>"
+
+upload.too-big: "The file is too big (limit <max> MiB)."
+upload.rate-limit: "Too many uploads. Wait a minute and try again."
+upload.rate-limit-chat: "<prefix> <#ff7a7a>Too many uploads. Wait a minute and try again.</#ff7a7a>"
+upload.broken: "The upload was damaged on the way. Please try again."
+upload.failed: "Upload failed: <reason>"
+upload.done: "Uploaded as \"<name>\"."
+upload.done-chat: "<prefix> <#7dffb0>Uploaded as</#7dffb0> <white><name></white> <#b8a8ff>· place it with</#b8a8ff> <#ffd27a>/xcf place <name></#ffd27a>"
+upload.web-off: "<prefix> <#ff7a7a>The upload page is switched off on this server.</#ff7a7a>"
+upload.link: "<prefix> <#7dffb0><u>Click here to upload an image</u></#7dffb0> <#b8a8ff>· the link works once, for <minutes> minutes</#b8a8ff>"
+
+reload.done: "<prefix> <#7dffb0>Configuration and messages reloaded.</#7dffb0>"
+
+web.title: "XCFrame upload"
+web.intro: "Pick or drop an image or GIF. It goes into the server's shared library."
+web.drop: "Drop a file here or click to choose one"
+web.sending: "Uploading ..."
+web.error: "Something went wrong. Please try again."
+web.expired-title: "This link has expired"
+web.expired: "Upload links work once and only for a few minutes. Run /xcf upload in game for a new one."

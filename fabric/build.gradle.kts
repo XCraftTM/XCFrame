@@ -8,6 +8,10 @@ base {
 
 repositories {
     mavenCentral()
+    exclusiveContent {
+        forRepository { maven("https://api.modrinth.com/maven") { name = "Modrinth" } }
+        filter { includeGroup("maven.modrinth") }
+    }
 }
 
 dependencies {
@@ -18,6 +22,9 @@ dependencies {
 
     implementation(project(":common"))
     include(project(":common"))
+
+    // Optional: config button in Mod Menu. Only the entrypoint class touches it.
+    compileOnly("maven.modrinth:modmenu:${property("modmenu_version")}")
 }
 
 loom {
