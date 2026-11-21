@@ -1,6 +1,7 @@
 package dev.xcrafttm.xcframe.paper.net;
 
 import dev.xcrafttm.xcframe.common.XCFrameConstants;
+import dev.xcrafttm.xcframe.common.protocol.Packets;
 import dev.xcrafttm.xcframe.common.protocol.packet.HelloPacket;
 import dev.xcrafttm.xcframe.common.protocol.packet.WelcomePacket;
 import dev.xcrafttm.xcframe.paper.XCFramePlugin;
@@ -22,6 +23,7 @@ import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerRegisterChannelEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
 import org.jspecify.annotations.Nullable;
@@ -62,15 +64,30 @@ public final class SessionManager implements Listener {
     }
 
     private void start(Player player) {
+        Session existing = sessions.get(player.getUniqueId());
+        if (existing != null && (existing.modded() || existing.awaitingChannels())) {
+            return;
+        }
         Session session = new Session(player.getUniqueId());
         sessions.put(player.getUniqueId(), session);
         long ticks = Math.max(1, plugin.config().handshakeTimeoutMs() / 50);
+        scheduleVanillaFallback(player, session, ticks, true);
+    }
+
+    private void scheduleVanillaFallback(Player player, Session session, long ticks, boolean allowGrace) {
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
-            if (sessions.get(player.getUniqueId()) == session && session.state() == Session.State.PENDING
-                    && player.isOnline()) {
-                session.state(Session.State.VANILLA);
-                refresh(player);
+            if (sessions.get(player.getUniqueId()) != session || session.state() != Session.State.PENDING
+                    || !player.isOnline()) {
+                return;
             }
+            // Client already registered XCFrame's channels (so the mod is installed) — wait one more grace window
+            // for its hello retry instead of flashing low-quality maps over HD frames.
+            if (allowGrace && hasRequiredChannels(player)) {
+                scheduleVanillaFallback(player, session, ticks, false);
+                return;
+            }
+            session.state(Session.State.VANILLA);
+            refresh(player);
         }, ticks);
     }
 
@@ -80,22 +97,62 @@ public final class SessionManager implements Listener {
     }
 
     public void onHello(Player player, HelloPacket hello) {
-        Session session = get(player);
-        if (session == null || session.modded()) {
+        Session session = sessions.computeIfAbsent(player.getUniqueId(), Session::new);
+        if (session.modded()) {
             return;
         }
+        session.hello(hello.modVersion(), Math.max(256, hello.maxTextureSize()));
+        if (!hasRequiredChannels(player)) {
+            // Client sent hello before minecraft:register arrived; complete once the channels register.
+            session.awaitingChannels(true);
+            return;
+        }
+        completeHello(player, session);
+    }
+
+    private boolean hasRequiredChannels(Player player) {
+        return network.listens(player, Packets.WELCOME) && network.listens(player, Packets.FRAME_SYNC);
+    }
+
+    private void completeHello(Player player, Session session) {
+        session.awaitingChannels(false);
         if (session.state() == Session.State.VANILLA) {
             tracker.clear(player); // hello came late: take the map frames away again
         }
-        session.hello(hello.modVersion(), Math.max(256, hello.maxTextureSize()));
         session.state(Session.State.MODDED);
+        sendWelcome(player);
+        plugin.getLogger().info(player.getName() + " uses the XCFrame mod " + session.modVersion());
+        refresh(player);
+    }
+
+    /** Sends (or re-sends after /xcf reload) the server limits and clock to a modded player. */
+    public void sendWelcome(Player player) {
         PluginConfig config = plugin.config();
         Limits limits = Limits.resolve(player, config.limits());
+        String mediaBaseUrl = config.webEnabled() && config.webServeMedia() && plugin.web() != null
+                ? config.webPublicUrl() + "/media/" : "";
         network.send(player, new WelcomePacket(System.currentTimeMillis(), config.maxPixelSize(),
                 XCFrameConstants.MEDIA_CHUNK_SIZE, XCFrameConstants.UPLOAD_CHUNK_SIZE,
-                player.hasPermission(Permissions.UPLOAD), Math.min(limits.maxFileBytes(), config.maxFileBytes())));
-        plugin.getLogger().info(player.getName() + " uses the XCFrame mod " + hello.modVersion());
-        refresh(player);
+                player.hasPermission(Permissions.UPLOAD), Math.min(limits.maxFileBytes(), config.maxFileBytes()),
+                mediaBaseUrl));
+    }
+
+    public void resendWelcomeAll() {
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            Session session = get(player);
+            if (session != null && session.modded()) {
+                sendWelcome(player);
+            }
+        }
+    }
+
+    @EventHandler
+    public void onChannelRegister(PlayerRegisterChannelEvent event) {
+        Player player = event.getPlayer();
+        Session session = get(player);
+        if (session != null && session.awaitingChannels() && !session.modded() && hasRequiredChannels(player)) {
+            completeHello(player, session);
+        }
     }
 
     public void onMismatch(Player player, int remoteVersion) {
@@ -129,7 +186,12 @@ public final class SessionManager implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onWorldChange(PlayerChangedWorldEvent event) {
-        refresh(event.getPlayer());
+        Player player = event.getPlayer();
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            if (player.isOnline()) {
+                refresh(player);
+            }
+        });
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)

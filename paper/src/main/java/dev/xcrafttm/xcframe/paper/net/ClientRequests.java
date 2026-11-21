@@ -16,11 +16,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerQuitEvent;
 
 /** The mod's editor requests: frame edits and library listings. */
-public final class ClientRequests {
+public final class ClientRequests implements Listener {
 
-    private static final long LIBRARY_COOLDOWN_MS = 500;
+    private static final long LIBRARY_COOLDOWN_MS = 200;
 
     private final XCFramePlugin plugin;
     private final Network network;
@@ -50,10 +53,11 @@ public final class ClientRequests {
             return;
         }
         long now = System.currentTimeMillis();
-        Long last = lastLibrary.put(player.getUniqueId(), now);
+        Long last = lastLibrary.get(player.getUniqueId());
         if (last != null && now - last < LIBRARY_COOLDOWN_MS) {
             return;
         }
+        lastLibrary.put(player.getUniqueId(), now);
         List<LibraryListPacket.Entry> entries = library.list(packet.query(), LibraryListPacket.MAX_ENTRIES).stream()
                 .map(m -> new LibraryListPacket.Entry(m.hash(), m.name(), m.type(), m.width(), m.height()))
                 .toList();
@@ -98,7 +102,8 @@ public final class ClientRequests {
                 Messages.arg("name", "-"), Messages.arg("size", "-"), Messages.arg("limit", "-"))));
     }
 
-    public void forget(Player player) {
-        lastLibrary.remove(player.getUniqueId());
+    @EventHandler
+    public void onQuit(PlayerQuitEvent event) {
+        lastLibrary.remove(event.getPlayer().getUniqueId());
     }
 }

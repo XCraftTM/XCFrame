@@ -35,16 +35,19 @@ public final class ImageScaler {
         while (w / 2 >= targetWidth && h / 2 >= targetHeight) {
             w /= 2;
             h /= 2;
-            current = draw(current, w, h);
+            current = draw(current, w, h, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
         }
-        return draw(current, targetWidth, targetHeight);
+        if (w == targetWidth && h == targetHeight) {
+            return current;
+        }
+        return draw(current, targetWidth, targetHeight, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
     }
 
-    private static BufferedImage draw(BufferedImage source, int width, int height) {
+    private static BufferedImage draw(BufferedImage source, int width, int height, Object interpolation) {
         BufferedImage out = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = out.createGraphics();
         try {
-            g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+            g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, interpolation);
             g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
             g.drawImage(source, 0, 0, width, height, null);
         } finally {

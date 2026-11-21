@@ -31,6 +31,8 @@ public final class Database implements AutoCloseable {
         });
         try (Statement st = connection.createStatement()) {
             st.execute("PRAGMA journal_mode=WAL");
+            st.execute("PRAGMA synchronous=NORMAL");
+            st.execute("PRAGMA busy_timeout=5000");
             st.execute("PRAGMA foreign_keys=ON");
             st.execute("""
                     CREATE TABLE IF NOT EXISTS media (

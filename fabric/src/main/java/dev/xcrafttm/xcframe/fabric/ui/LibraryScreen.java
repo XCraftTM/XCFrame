@@ -10,8 +10,6 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import org.jspecify.annotations.Nullable;
@@ -20,20 +18,22 @@ import org.jspecify.annotations.Nullable;
 public final class LibraryScreen extends XCScreen {
 
     private static final int PER_PAGE = 7;
+    private static final long SEARCH_DEBOUNCE_MS = 250;
     /** Every entry seen this session by name, so the editor can preview a typed name. */
     private static final Map<String, LibraryListPacket.Entry> KNOWN = new ConcurrentHashMap<>();
 
     private final Consumer<String> onPick;
     private List<LibraryListPacket.Entry> entries = new ArrayList<>();
-    private final List<Button> entryButtons = new ArrayList<>();
-    private EditBox search;
-    private Button prev;
-    private Button next;
+    private final List<XCWidgets.FlatButton> entryButtons = new ArrayList<>();
+    private XCWidgets.StyledEditBox search;
+    private XCWidgets.FlatButton prev;
+    private XCWidgets.FlatButton next;
     private int page;
     private boolean loading = true;
+    private long searchDueAt;
 
     public LibraryScreen(@Nullable Screen parent, Consumer<String> onPick) {
-        super(Component.translatable("xcframe.library.title"), parent, 240, 280);
+        super(Component.translatable("xcframe.library.title"), parent, 268, 252);
         this.onPick = onPick;
     }
 
@@ -45,6 +45,10 @@ public final class LibraryScreen extends XCScreen {
         packet.entries().forEach(e -> KNOWN.put(e.name(), e));
     }
 
+    public static void clearKnown() {
+        KNOWN.clear();
+    }
+
     public static void requestKnown() {
         XCFrameClient.get().network().send(new LibraryRequestPacket(""));
     }
@@ -53,24 +57,30 @@ public final class LibraryScreen extends XCScreen {
     protected void init() {
         super.init();
         int x = left();
-        int w = panelWidth - 2 * PAD;
+        int w = contentWidth();
         String old = search == null ? "" : search.getValue();
-        search = addRenderableWidget(new EditBox(font, x, row(0), w, 20, Component.translatable("xcframe.library.search")));
+        search = addRenderableWidget(new XCWidgets.StyledEditBox(font, x, panelY + 28, w, 20,
+                Component.translatable("xcframe.library.search"), true));
         search.setHint(Component.translatable("xcframe.library.search"));
         search.setValue(old);
-        search.setResponder(value -> request());
+        search.setResponder(value -> {
+            loading = true;
+            searchDueAt = System.currentTimeMillis() + SEARCH_DEBOUNCE_MS;
+        });
         entryButtons.clear();
         for (int i = 0; i < PER_PAGE; i++) {
             int index = i;
-            Button button = Button.builder(Component.empty(), b -> pick(index))
-                    .bounds(x, row(1) + i * 24, w, 20).build();
+            XCWidgets.FlatButton button = new XCWidgets.FlatButton(font, x, panelY + 54 + i * 22, w, 20,
+                    Component.empty(), XCWidgets.Tone.SLATE, PixelIcons::gallery, () -> pick(index));
             entryButtons.add(addRenderableWidget(button));
         }
         int bottom = panelY + panelHeight - 30;
-        prev = addRenderableWidget(Button.builder(Component.literal("«"), b -> turn(-1)).bounds(x, bottom, 30, 20).build());
-        next = addRenderableWidget(Button.builder(Component.literal("»"), b -> turn(1)).bounds(x + 34, bottom, 30, 20).build());
-        addRenderableWidget(Button.builder(Component.translatable("xcframe.back"), b -> onClose())
-                .bounds(x + w - 70, bottom, 70, 20).build());
+        prev = addRenderableWidget(new XCWidgets.FlatButton(font, x, bottom, 28, 20,
+                Component.literal("«"), XCWidgets.Tone.AQUA, null, () -> turn(-1)));
+        next = addRenderableWidget(new XCWidgets.FlatButton(font, x + 32, bottom, 28, 20,
+                Component.literal("»"), XCWidgets.Tone.AQUA, null, () -> turn(1)));
+        addRenderableWidget(new XCWidgets.FlatButton(font, x + w - 70, bottom, 70, 20,
+                Component.translatable("xcframe.back"), XCWidgets.Tone.SLATE, null, this::onClose));
         refreshButtons();
         if (entries.isEmpty()) {
             request();
@@ -78,8 +88,17 @@ public final class LibraryScreen extends XCScreen {
     }
 
     private void request() {
+        searchDueAt = 0;
         loading = true;
         XCFrameClient.get().network().send(new LibraryRequestPacket(search.getValue().trim()));
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        if (searchDueAt > 0 && System.currentTimeMillis() >= searchDueAt) {
+            request();
+        }
     }
 
     public void onList(LibraryListPacket packet) {
@@ -101,12 +120,13 @@ public final class LibraryScreen extends XCScreen {
     private void refreshButtons() {
         for (int i = 0; i < entryButtons.size(); i++) {
             int index = page * PER_PAGE + i;
-            Button button = entryButtons.get(i);
+            XCWidgets.FlatButton button = entryButtons.get(i);
             if (index < entries.size()) {
                 LibraryListPacket.Entry e = entries.get(index);
+                int typeColor = e.type().animated() ? GOLD : LAVENDER;
                 button.setMessage(Component.literal(e.name() + "  ")
-                        .append(Component.literal(e.width() + "×" + e.height() + " " + e.type().name())
-                                .withColor(LAVENDER & 0xFFFFFF)));
+                        .append(colored(Component.literal(e.width() + "×" + e.height() + " "), LIGHT_AQUA))
+                        .append(colored(Component.literal(e.type().name()), typeColor)));
                 button.visible = true;
             } else {
                 button.visible = false;
@@ -130,9 +150,10 @@ public final class LibraryScreen extends XCScreen {
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
         super.extractRenderState(graphics, mouseX, mouseY, a);
         int bottom = panelY + panelHeight - 30;
+        divider(graphics, bottom - 6);
         Component info = loading ? Component.translatable("xcframe.loading")
                 : entries.isEmpty() ? Component.translatable("xcframe.library.empty")
                 : Component.translatable("xcframe.library.page", page + 1, pages());
-        label(graphics, info, left() + 70, bottom + 6, loading ? LIGHT_AQUA : GOLD);
+        graphics.centeredText(font, info, panelX + panelWidth / 2 - 4, bottom + 6, loading ? LIGHT_AQUA : GOLD);
     }
 }

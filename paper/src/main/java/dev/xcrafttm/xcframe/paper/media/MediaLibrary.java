@@ -4,6 +4,7 @@ import dev.xcrafttm.xcframe.common.media.Sha256;
 import dev.xcrafttm.xcframe.common.protocol.packet.Hashes;
 import dev.xcrafttm.xcframe.paper.storage.MediaStore;
 import java.io.IOException;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -132,15 +133,30 @@ public final class MediaLibrary implements AutoCloseable {
         }
         MediaInfo info = new MediaInfo(hash, processed.type(), processed.width(), processed.height(),
                 processed.frameCount(), processed.durationMs(), processed.data().length,
-                uniqueName(wantedName), uploader, uploaderName, truncate(source, 512), System.currentTimeMillis());
+                wantedName, uploader, uploaderName, truncate(source, 512), System.currentTimeMillis());
         Path target = file(info);
         Path temp = dir.resolve(hash + ".tmp");
-        Files.write(temp, processed.data());
-        Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-        byHash.put(hash, info);
-        byName.put(info.name(), info);
-        store.save(info);
-        return info;
+        try {
+            Files.write(temp, processed.data());
+            try {
+                Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            } catch (AtomicMoveNotSupportedException e) {
+                Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING);
+            }
+        } finally {
+            Files.deleteIfExists(temp);
+        }
+        synchronized (this) {
+            MediaInfo raced = byHash.get(hash);
+            if (raced != null) {
+                return raced;
+            }
+            info = info.withName(uniqueName(wantedName));
+            byHash.put(hash, info);
+            byName.put(info.name(), info);
+            store.save(info);
+            return info;
+        }
     }
 
     /** Gives an entry a new short name. Returns false if the name is invalid or taken. */
@@ -149,22 +165,29 @@ public final class MediaLibrary implements AutoCloseable {
         if (!NAME.matcher(name).matches() || byName.containsKey(name)) {
             return false;
         }
-        MediaInfo renamed = info.withName(name);
-        byName.remove(info.name());
+        MediaInfo current = byHash.get(info.hash());
+        if (current == null) {
+            return false;
+        }
+        MediaInfo renamed = current.withName(name);
+        byName.remove(current.name());
         byName.put(name, renamed);
-        byHash.put(info.hash(), renamed);
+        byHash.put(current.hash(), renamed);
         store.save(renamed);
         return true;
     }
 
     /** Deletes an entry and its file. The caller checks that no frame uses it. */
-    public void delete(MediaInfo info) {
-        byHash.remove(info.hash());
-        byName.remove(info.name());
-        store.delete(info.hash());
+    public synchronized void delete(MediaInfo info) {
+        MediaInfo removed = byHash.remove(info.hash());
+        if (removed == null) {
+            return;
+        }
+        byName.remove(removed.name());
+        store.delete(removed.hash());
         importer.execute(() -> {
             try {
-                Files.deleteIfExists(file(info));
+                Files.deleteIfExists(file(removed));
             } catch (IOException ignored) {
                 // A stale file is harmless and gets reused if the same media is imported again.
             }

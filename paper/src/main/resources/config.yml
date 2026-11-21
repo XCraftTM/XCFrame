@@ -5,7 +5,7 @@ language: en
 
 media:
   # Longer side of stored images in pixels. Larger images are scaled down on import.
-  max-pixel-size: 2048
+  max-pixel-size: 4096
   # Largest source file (URL download or upload) in MiB.
   max-file-size-mb: 16
   # Largest accepted source size per side before scaling, protects against "decompression bombs".
@@ -53,6 +53,9 @@ web:
   # Address players open in their browser, e.g. http://play.example.com:8765
   public-url: "http://localhost:8765"
   token-minutes: 10
+  # When web.enabled is true, also serve processed media at /media/<sha256> so modded clients download faster
+  # over HTTP (with automatic fallback to Minecraft plugin channels if the port is unreachable).
+  serve-media: false
 
 fallback:
   # Map-quality frames (packet-only fake item frames) for players without the mod. Needs PacketEvents.

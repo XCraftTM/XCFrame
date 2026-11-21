@@ -1,5 +1,6 @@
 package dev.xcrafttm.xcframe.paper;
 
+import com.twelvemonkeys.imageio.plugins.webp.WebPImageReaderSpi;
 import dev.xcrafttm.xcframe.common.XCFrameConstants;
 import dev.xcrafttm.xcframe.common.protocol.Packets;
 import dev.xcrafttm.xcframe.paper.command.XCFrameCommand;
@@ -21,6 +22,7 @@ import dev.xcrafttm.xcframe.paper.sync.FrameViewer;
 import dev.xcrafttm.xcframe.paper.sync.HdViewer;
 import dev.xcrafttm.xcframe.paper.sync.ViewTracker;
 import dev.xcrafttm.xcframe.paper.text.Messages;
+import dev.xcrafttm.xcframe.paper.ui.FrameEditDialog;
 import dev.xcrafttm.xcframe.paper.upload.UploadManager;
 import dev.xcrafttm.xcframe.paper.wand.Wand;
 import dev.xcrafttm.xcframe.paper.web.UploadWebServer;
@@ -29,6 +31,8 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.logging.Level;
+import javax.imageio.spi.IIORegistry;
+import javax.imageio.spi.ImageReaderSpi;
 import org.bukkit.Bukkit;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.jspecify.annotations.Nullable;
@@ -43,11 +47,13 @@ public final class XCFramePlugin extends JavaPlugin {
     private Network network;
     private SessionManager sessions;
     private ViewTracker tracker;
+    private FrameEditDialog editDialog;
     private @Nullable UploadWebServer web;
     private @Nullable FrameViewer fallback;
 
     @Override
     public void onEnable() {
+        registerWebPReader();
         saveDefaultConfig();
         config = PluginConfig.load(getConfig());
         messages = Messages.load(this, config.language(), getLogger());
@@ -70,6 +76,7 @@ public final class XCFramePlugin extends JavaPlugin {
         sessions.tracker(tracker);
         FrameService service = new FrameService(this, frames, library, tracker);
         Wand wand = new Wand(this);
+        editDialog = new FrameEditDialog(this, sessions, frames, service, library, wand);
         MediaSender sender = new MediaSender(this, network, sessions, library, () -> config.sendRateKib());
         UploadManager uploads = new UploadManager(this, network, sessions, library);
         ClientRequests requests = new ClientRequests(this, network, sessions, frames, service, library);
@@ -88,9 +95,11 @@ public final class XCFramePlugin extends JavaPlugin {
         pm.registerEvents(sessions, this);
         pm.registerEvents(wand, this);
         pm.registerEvents(uploads, this);
+        pm.registerEvents(requests, this);
+        pm.registerEvents(editDialog, this);
         getServer().getScheduler().runTaskTimer(this, sender::tick, 1, 1);
 
-        XCFrameCommand command = new XCFrameCommand(this, service, frames, library, wand);
+        XCFrameCommand command = new XCFrameCommand(this, service, frames, library, wand, editDialog);
         getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, event -> event.registrar()
                 .register(command.build(), "Images and GIFs on walls", List.of("image", "img")));
 
@@ -103,6 +112,18 @@ public final class XCFramePlugin extends JavaPlugin {
                 frames.size(), library.size());
     }
 
+    /** Registers the bundled TwelveMonkeys WebP reader explicitly (Paper's plugin classloader is invisible to ImageIO). */
+    private void registerWebPReader() {
+        try {
+            IIORegistry registry = IIORegistry.getDefaultInstance();
+            if (registry.getServiceProviderByClass(WebPImageReaderSpi.class) == null) {
+                registry.registerServiceProvider(new WebPImageReaderSpi(), ImageReaderSpi.class);
+            }
+        } catch (Throwable e) {
+            getLogger().log(Level.WARNING, "Could not register WebP image reader", e);
+        }
+    }
+
     private UrlFetcher fetcher() {
         return new UrlFetcher(config.allowedDomains(), config.urlMaxRedirects(), config.urlTimeoutSeconds(),
                 getPluginMeta().getVersion());
@@ -111,7 +132,7 @@ public final class XCFramePlugin extends JavaPlugin {
     private void startFallback() {
         closeFallback();
         if (config.fallbackEnabled()) {
-            fallback = FallbackLoader.load(this, frames, library);
+            fallback = FallbackLoader.load(this, frames, library, editDialog::onEntityShiftRightClick);
         }
         tracker.fallback(fallback);
     }
@@ -161,28 +182,47 @@ public final class XCFramePlugin extends JavaPlugin {
             Bukkit.getOnlinePlayers().forEach(tracker::clear);
             startFallback();
         }
+        sessions.resendWelcomeAll();
         tracker.resyncAll();
     }
 
     @Override
     public void onDisable() {
-        if (tracker != null) {
-            Bukkit.getOnlinePlayers().forEach(tracker::clear);
-        }
+        runQuietly("clearing views", () -> {
+            if (tracker != null) {
+                Bukkit.getOnlinePlayers().forEach(tracker::clear);
+            }
+        });
         closeFallback();
-        if (network != null) {
-            network.unregister();
-        }
-        if (web != null) {
-            web.close();
-        }
-        if (library != null) {
-            library.close();
-        }
-        if (database != null) {
-            database.close();
-        }
+        runQuietly("unregistering channels", () -> {
+            if (network != null) {
+                network.unregister();
+            }
+        });
+        runQuietly("stopping upload web server", () -> {
+            if (web != null) {
+                web.close();
+            }
+        });
+        runQuietly("closing media library", () -> {
+            if (library != null) {
+                library.close();
+            }
+        });
+        runQuietly("closing database", () -> {
+            if (database != null) {
+                database.close();
+            }
+        });
         getSLF4JLogger().info("{} disabled", XCFrameConstants.NAME);
+    }
+
+    private void runQuietly(String action, Runnable task) {
+        try {
+            task.run();
+        } catch (Throwable e) {
+            getLogger().log(Level.WARNING, "Failed while " + action, e);
+        }
     }
 
     public PluginConfig config() {

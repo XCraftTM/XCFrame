@@ -248,7 +248,7 @@ public final class FrameService {
             return Result.fail("no-permission");
         }
         Limits limits = Limits.resolve(player, config().limits());
-        if (!(edit.width() >= 0.0625f && edit.height() >= 0.0625f)) {
+        if (!(edit.width() >= 0.0625f && edit.height() >= 0.0625f && edit.width() <= 256f && edit.height() <= 256f)) {
             return Result.fail("edit.bad-size");
         }
         boolean grows = edit.width() > current.width() || edit.height() > current.height();

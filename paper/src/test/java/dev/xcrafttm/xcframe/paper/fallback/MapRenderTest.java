@@ -118,4 +118,22 @@ class MapRenderTest {
         assertEquals(0, picked[0]);
         assertEquals(1, MapRender.pickFrames(100, 500, 60, 200).length);
     }
+
+    @Test
+    void downsamplingAveragesFineDetailsInsteadOfPointSampling() {
+        // 512×512 black-and-white 1px checkerboard shrunk onto a 128×128 tile:
+        // nearest-neighbor would pick all-black or all-white; area averaging produces mid-grey (~128).
+        int w = 512;
+        int[] px = new int[w * w];
+        for (int y = 0; y < w; y++) {
+            for (int x = 0; x < w; x++) {
+                px[y * w + x] = ((x ^ y) & 1) == 0 ? 0xFFFFFFFF : 0xFF000000;
+            }
+        }
+        MapRender.Result r = MapRender.render(new MapRender.Shape(0, 64, 0, Facing.SOUTH, 0, 1, 1, 0, 0,
+                FitMode.STRETCH), new DecodedMedia(w, w, List.of(px), new int[]{0}), 10, 100, false);
+        int rgb = at(r.tiles().getFirst(), 64, 64);
+        int red = (rgb >> 16) & 0xFF;
+        assertTrue(red > 90 && red < 165, "expected mid-grey average, got red=" + red);
+    }
 }

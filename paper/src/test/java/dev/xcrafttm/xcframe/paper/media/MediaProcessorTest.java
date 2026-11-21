@@ -109,6 +109,30 @@ class MediaProcessorTest {
     }
 
     @Test
+    void gifPreviewDecodesOnlyFirstFrameAndCountsAll() throws IOException {
+        byte[] gif = GifEncoder.encode(frames(32, 16, 4, true), new int[]{100, 100, 100, 100}, 32, 16);
+        MediaDecoder.Preview preview = MediaDecoder.decodePreview(gif, 4096);
+        assertEquals(32, preview.width());
+        assertEquals(16, preview.height());
+        assertEquals(4, preview.frameCount());
+        assertEquals(0, preview.firstFrame()[0] >>> 24);
+        assertEquals(0xFFFF0000, preview.firstFrame()[5]);
+    }
+
+    @Test
+    void webpDecodesToPng() throws IOException {
+        // Minimal valid 1x1 lossless WebP (VP8L) carrying one red pixel.
+        byte[] webp = java.util.Base64.getDecoder().decode(
+                "UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQ//73v/+BiOh/AAA=");
+        MediaProcessor.Settings withWebp = new MediaProcessor.Settings(
+                Set.of("png", "jpeg", "gif", "webp"), 4096, 256, 64, 50, 1_000_000);
+        MediaProcessor.Processed p = MediaProcessor.process(webp, withWebp);
+        assertEquals(MediaType.PNG, p.type());
+        assertEquals(1, p.width());
+        assertEquals(1, p.height());
+    }
+
+    @Test
     void tooManyFramesAreRejected() throws IOException {
         byte[] gif = GifEncoder.encode(frames(8, 8, 60, false), new int[60], 8, 8);
         assertThrows(IOException.class, () -> MediaProcessor.process(gif, SETTINGS));

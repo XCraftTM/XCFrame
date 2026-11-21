@@ -76,7 +76,7 @@ final class UploadPage {
                 input.onchange = () => send(input.files[0]);
                 ['dragenter', 'dragover'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('over'); }));
                 ['dragleave', 'drop'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove('over'); }));
-                drop.addEventListener('drop', e => send(e.dataTransfer.files[0]));
+                drop.addEventListener('drop', e => { e.preventDefault(); send(e.dataTransfer.files[0]); });
                 </script>
                 """.formatted(html(title), html(m.plain("web.intro")), html(m.plain("web.drop")), maxBytes,
                 js(m.plain("upload.too-big", Messages.arg("max", maxBytes / 1024 / 1024))),

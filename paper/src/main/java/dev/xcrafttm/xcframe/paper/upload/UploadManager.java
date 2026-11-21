@@ -90,27 +90,40 @@ public final class UploadManager implements Listener {
         if (upload == null || upload.id() != packet.uploadId()) {
             return;
         }
-        byte[] data;
-        try {
-            data = upload.assembler().assemble();
-        } catch (IllegalArgumentException | IllegalStateException e) {
+        if (!upload.assembler().isComplete()) {
             fail(player, upload.id(), "upload.broken");
             return;
         }
-        library.importBytes(data, upload.fileName(), player.getUniqueId(), player.getName())
-                .whenComplete((media, error) -> Bukkit.getScheduler().runTask(plugin, () -> {
-                    if (!player.isOnline()) {
-                        return;
+        UUID playerId = player.getUniqueId();
+        String playerName = player.getName();
+        Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
+            byte[] data;
+            try {
+                data = upload.assembler().assemble();
+            } catch (IllegalArgumentException | IllegalStateException e) {
+                Bukkit.getScheduler().runTask(plugin, () -> {
+                    if (player.isOnline()) {
+                        fail(player, upload.id(), "upload.broken");
                     }
-                    if (error != null) {
-                        Throwable cause = error.getCause() != null ? error.getCause() : error;
-                        network.send(player, new UploadResultPacket(upload.id(), false,
-                                plugin.messages().plain("upload.failed", Messages.arg("reason", cause.getMessage())),
-                                "", ""));
-                    } else {
-                        done(player, upload.id(), media);
-                    }
-                }));
+                });
+                return;
+            }
+            library.importBytes(data, upload.fileName(), playerId, playerName)
+                    .whenComplete((media, error) -> Bukkit.getScheduler().runTask(plugin, () -> {
+                        if (!player.isOnline()) {
+                            return;
+                        }
+                        if (error != null) {
+                            Throwable cause = error.getCause() != null ? error.getCause() : error;
+                            String reason = cause.getMessage() == null ? "Unknown error" : cause.getMessage();
+                            network.send(player, new UploadResultPacket(upload.id(), false,
+                                    plugin.messages().plain("upload.failed", Messages.arg("reason", reason)),
+                                    "", ""));
+                        } else {
+                            done(player, upload.id(), media);
+                        }
+                    }));
+        });
     }
 
     private void done(Player player, int id, MediaInfo media) {

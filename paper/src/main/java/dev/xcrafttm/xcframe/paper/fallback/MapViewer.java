@@ -1,14 +1,21 @@
 package dev.xcrafttm.xcframe.paper.fallback;
 
 import com.github.retrooper.packetevents.PacketEvents;
+import com.github.retrooper.packetevents.event.PacketListenerAbstract;
+import com.github.retrooper.packetevents.event.PacketListenerCommon;
+import com.github.retrooper.packetevents.event.PacketListenerPriority;
+import com.github.retrooper.packetevents.event.PacketReceiveEvent;
 import com.github.retrooper.packetevents.protocol.component.ComponentTypes;
 import com.github.retrooper.packetevents.protocol.entity.data.EntityData;
 import com.github.retrooper.packetevents.protocol.entity.data.EntityDataTypes;
 import com.github.retrooper.packetevents.protocol.entity.type.EntityTypes;
 import com.github.retrooper.packetevents.protocol.item.ItemStack;
 import com.github.retrooper.packetevents.protocol.item.type.ItemTypes;
+import com.github.retrooper.packetevents.protocol.packettype.PacketType;
+import com.github.retrooper.packetevents.protocol.player.InteractionHand;
 import com.github.retrooper.packetevents.util.Vector3d;
 import com.github.retrooper.packetevents.wrapper.PacketWrapper;
+import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientInteractEntity;
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerDestroyEntities;
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerEntityMetadata;
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerMapData;
@@ -17,6 +24,7 @@ import dev.xcrafttm.xcframe.common.media.DecodedMedia;
 import dev.xcrafttm.xcframe.common.media.MediaDecoder;
 import dev.xcrafttm.xcframe.paper.XCFramePlugin;
 import dev.xcrafttm.xcframe.paper.frame.Frame;
+import dev.xcrafttm.xcframe.paper.frame.FrameManager;
 import dev.xcrafttm.xcframe.paper.media.MediaInfo;
 import dev.xcrafttm.xcframe.paper.media.MediaLibrary;
 import dev.xcrafttm.xcframe.paper.sync.FrameViewer;
@@ -33,9 +41,11 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BiConsumer;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 
@@ -47,31 +57,53 @@ import org.bukkit.entity.Player;
 public final class MapViewer implements FrameViewer, AutoCloseable {
 
     /** Fake ids far above anything vanilla hands out. */
-    private static final AtomicInteger MAP_IDS = new AtomicInteger(1_500_000_000);
-    private static final AtomicInteger ENTITY_IDS = new AtomicInteger(1_900_000_000);
+    private static final int MAP_ID_BASE = 1_500_000_000;
+    private static final int ENTITY_ID_BASE = 1_900_000_000;
+    private static final int ENTITY_ID_MAX = 2_100_000_000;
+    private static final AtomicInteger MAP_IDS = new AtomicInteger(MAP_ID_BASE);
+    private static final AtomicInteger ENTITY_IDS = new AtomicInteger(ENTITY_ID_BASE);
     private static final int MAP_PACKET_BYTES = MapRender.SIZE * MapRender.SIZE + 32;
+    /** Budget of maps per frame (tiles × animation frames), keeps memory and bandwidth sane. */
+    private static final int MAX_MAPS_PER_FRAME = 1500;
 
-    /** A frame rendered for vanilla clients: tiles with map ids per animation frame and entity ids. */
+    /**
+     * Position-independent rendered maps for one visual shape. Frames with the same media, facing, rotation, size,
+     * offset and fit share one {@code Rendered} (and its map ids) across the whole server.
+     */
     private static final class Rendered {
         final String key;
+        /** Tiles store relative offsets (dx, dy, dz) from the frame anchor. */
         final MapRender.Result result;
         final int[][] mapIds; // [tile][frame]
-        final int[] entityIds; // [tile]
-        final UUID[] entityUuids;
-        int currentFrame = -1;
 
         Rendered(String key, MapRender.Result result) {
             this.key = key;
             this.result = result;
             int tiles = result.tiles().size();
             this.mapIds = new int[tiles][result.frames()];
-            this.entityIds = new int[tiles];
-            this.entityUuids = new UUID[tiles];
             for (int t = 0; t < tiles; t++) {
                 for (int f = 0; f < result.frames(); f++) {
                     mapIds[t][f] = MAP_IDS.incrementAndGet();
                 }
-                entityIds[t] = ENTITY_IDS.incrementAndGet();
+            }
+        }
+    }
+
+    /** Per-player entity instance of one frame. */
+    private static final class Instance {
+        final Rendered rendered;
+        final int[] entityIds;
+        final UUID[] entityUuids;
+        boolean spawned;
+        int lastFrame = -1;
+
+        Instance(Rendered rendered) {
+            this.rendered = rendered;
+            int tiles = rendered.result.tiles().size();
+            this.entityIds = new int[tiles];
+            this.entityUuids = new UUID[tiles];
+            for (int t = 0; t < tiles; t++) {
+                entityIds[t] = nextEntityId();
                 entityUuids[t] = UUID.randomUUID();
             }
         }
@@ -80,7 +112,9 @@ public final class MapViewer implements FrameViewer, AutoCloseable {
     /** Per player: what was sent, what is shown, and the send queue. */
     private static final class Viewer {
         final Set<Integer> sentMaps = new HashSet<>();
-        final Map<UUID, Rendered> shown = new LinkedHashMap<>();
+        final Map<UUID, Instance> shown = new LinkedHashMap<>();
+        /** Fake item-frame entity id -> frame id, read on Netty thread when players interact with fallback frames. */
+        final Map<Integer, UUID> entityToFrame = new ConcurrentHashMap<>();
         final Set<UUID> waiting = new HashSet<>();
         final Deque<Runnable> queue = new ArrayDeque<>();
         final Deque<Integer> queueCost = new ArrayDeque<>();
@@ -88,28 +122,72 @@ public final class MapViewer implements FrameViewer, AutoCloseable {
     }
 
     private final XCFramePlugin plugin;
+    private final FrameManager frames;
     private final MediaLibrary library;
+    private final BiConsumer<Player, UUID> onShiftRightClick;
     private final ExecutorService renderer;
     private final Map<String, Rendered> cache = new HashMap<>();
     private final Map<String, CompletableFuture<Rendered>> rendering = new HashMap<>();
-    private final Map<UUID, Frame> framesShown = new HashMap<>();
-    private final Map<UUID, Viewer> viewers = new HashMap<>();
+    private final Map<UUID, Viewer> viewers = new ConcurrentHashMap<>();
+    private final PacketListenerCommon interactListener;
     private final int taskId;
 
-    public MapViewer(XCFramePlugin plugin, MediaLibrary library) {
+    public MapViewer(XCFramePlugin plugin, FrameManager frames, MediaLibrary library,
+                     BiConsumer<Player, UUID> onShiftRightClick) {
         this.plugin = plugin;
+        this.frames = frames;
         this.library = library;
+        this.onShiftRightClick = onShiftRightClick;
         this.renderer = Executors.newSingleThreadExecutor(r -> {
             Thread thread = new Thread(r, "XCFrame-MapRender");
             thread.setDaemon(true);
             thread.setPriority(Thread.MIN_PRIORITY);
             return thread;
         });
+        this.interactListener = PacketEvents.getAPI().getEventManager().registerListener(new PacketListenerAbstract(
+                PacketListenerPriority.NORMAL) {
+            @Override
+            public void onPacketReceive(PacketReceiveEvent event) {
+                if (event.getPacketType() != PacketType.Play.Client.INTERACT_ENTITY) {
+                    return;
+                }
+                UUID playerId = event.getUser().getUUID();
+                if (playerId == null) {
+                    return;
+                }
+                Viewer v = viewers.get(playerId);
+                if (v == null || v.entityToFrame.isEmpty()) {
+                    return;
+                }
+                WrapperPlayClientInteractEntity packet = new WrapperPlayClientInteractEntity(event);
+                UUID frameId = v.entityToFrame.get(packet.getEntityId());
+                if (frameId == null) {
+                    return;
+                }
+                event.setCancelled(true);
+                WrapperPlayClientInteractEntity.InteractAction action = packet.getAction();
+                boolean rightClick = action == WrapperPlayClientInteractEntity.InteractAction.INTERACT
+                        || action == WrapperPlayClientInteractEntity.InteractAction.INTERACT_AT;
+                if (rightClick && packet.getHand() == InteractionHand.MAIN_HAND) {
+                    boolean sneaking = packet.isSneaking().orElse(false);
+                    Bukkit.getScheduler().runTask(plugin, () -> {
+                        Player player = Bukkit.getPlayer(playerId);
+                        if (player != null && player.isOnline() && (sneaking || player.isSneaking())) {
+                            onShiftRightClick.accept(player, frameId);
+                        }
+                    });
+                }
+            }
+        });
         this.taskId = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 1, 1).getTaskId();
     }
 
+    private static int nextEntityId() {
+        return ENTITY_IDS.updateAndGet(id -> id >= ENTITY_ID_MAX ? ENTITY_ID_BASE : id + 1);
+    }
+
     private static String key(Frame f) {
-        return f.mediaHash() + "|" + f.x() + "," + f.y() + "," + f.z() + "|" + f.facing() + "|" + f.rotation() + "|"
+        return f.mediaHash() + "|" + f.facing() + "|" + f.rotation() + "|"
                 + f.width() + "x" + f.height() + "|" + f.offsetU() + "," + f.offsetV() + "|" + f.fit();
     }
 
@@ -120,14 +198,15 @@ public final class MapViewer implements FrameViewer, AutoCloseable {
     // ---- FrameViewer --------------------------------------------------------------------------------------------
 
     @Override
-    public void sync(Player player, String world, Collection<Frame> frames) {
+    public void sync(Player player, String world, Collection<Frame> list) {
         Viewer v = viewer(player);
         v.sentMaps.clear(); // new level on the client: map data is gone
         v.shown.clear();
+        v.entityToFrame.clear();
         v.waiting.clear();
         v.queue.clear();
         v.queueCost.clear();
-        for (Frame frame : frames) {
+        for (Frame frame : list) {
             MediaInfo media = library.byHash(frame.mediaHash());
             if (media != null) {
                 show(player, frame, media);
@@ -137,7 +216,6 @@ public final class MapViewer implements FrameViewer, AutoCloseable {
 
     @Override
     public void show(Player player, Frame frame, MediaInfo media) {
-        framesShown.put(frame.id(), frame);
         Viewer v = viewer(player);
         Rendered rendered = cache.get(key(frame));
         if (rendered != null) {
@@ -150,7 +228,7 @@ public final class MapViewer implements FrameViewer, AutoCloseable {
             if (current == null || !player.isOnline() || !current.waiting.remove(frame.id())) {
                 return;
             }
-            Frame latest = framesShown.get(frame.id());
+            Frame latest = frames.get(frame.id());
             if (latest != null && key(latest).equals(done.key)) {
                 spawn(player, current, latest, done);
             }
@@ -170,9 +248,14 @@ public final class MapViewer implements FrameViewer, AutoCloseable {
             return;
         }
         v.waiting.remove(frame.id());
-        Rendered rendered = v.shown.remove(frame.id());
-        if (rendered != null) {
-            send(player, new WrapperPlayServerDestroyEntities(rendered.entityIds));
+        Instance inst = v.shown.remove(frame.id());
+        if (inst != null) {
+            for (int entityId : inst.entityIds) {
+                v.entityToFrame.remove(entityId);
+            }
+            if (inst.spawned) {
+                send(player, new WrapperPlayServerDestroyEntities(inst.entityIds));
+            }
         }
     }
 
@@ -191,7 +274,8 @@ public final class MapViewer implements FrameViewer, AutoCloseable {
         }
         int maxFrames = plugin.config().fallbackGifMaxFrames();
         boolean dither = plugin.config().dithering();
-        MapRender.Shape shape = new MapRender.Shape(frame.x(), frame.y(), frame.z(), frame.facing(), frame.rotation(),
+        // Anchor at (0, 0, 0) so tile coordinates are relative offsets and identical shapes share rendered maps.
+        MapRender.Shape shape = new MapRender.Shape(0, 0, 0, frame.facing(), frame.rotation(),
                 frame.width(), frame.height(), frame.offsetU(), frame.offsetV(), frame.fit());
         CompletableFuture<Rendered> future = CompletableFuture.supplyAsync(() -> {
             try {
@@ -215,23 +299,20 @@ public final class MapViewer implements FrameViewer, AutoCloseable {
         return future;
     }
 
-    /** Budget of maps per frame (tiles × animation frames), keeps memory and bandwidth sane. */
-    private static final int MAX_MAPS_PER_FRAME = 1500;
-
     private void trimCache() {
         if (cache.size() <= 256) {
             return;
         }
         Set<String> used = new HashSet<>();
-        viewers.values().forEach(v -> v.shown.values().forEach(r -> used.add(r.key)));
+        viewers.values().forEach(v -> v.shown.values().forEach(inst -> used.add(inst.rendered.key)));
         cache.keySet().removeIf(k -> !used.contains(k));
     }
 
     // ---- packets ------------------------------------------------------------------------------------------------
 
     private void spawn(Player player, Viewer v, Frame frame, Rendered r) {
-        v.shown.put(frame.id(), r);
-        int frameIndex = Math.max(0, r.currentFrame);
+        Instance inst = new Instance(r);
+        v.shown.put(frame.id(), inst);
         for (int t = 0; t < r.result.tiles().size(); t++) {
             MapRender.Tile tile = r.result.tiles().get(t);
             for (int f = 0; f < r.result.frames(); f++) {
@@ -245,19 +326,32 @@ public final class MapViewer implements FrameViewer, AutoCloseable {
         }
         // Entities after the maps, so frames never show up empty.
         enqueue(v, 64, () -> {
-            if (v.shown.get(frame.id()) != r) {
+            if (v.shown.get(frame.id()) != inst) {
                 return;
             }
-            boolean glow = frame.fullBright();
+            Frame latest = frames.get(frame.id());
+            if (latest == null) {
+                v.shown.remove(frame.id());
+                return;
+            }
+            int frameIndex = r.result.frames() > 1
+                    ? DecodedMedia.frameAt(r.result.delaysMs(), System.currentTimeMillis() - latest.animStart())
+                    : 0;
+            boolean glow = latest.fullBright();
             for (int t = 0; t < r.result.tiles().size(); t++) {
                 MapRender.Tile tile = r.result.tiles().get(t);
-                Vector3d pos = new Vector3d(tile.x() + frame.facing().dx(), tile.y() + frame.facing().dy(),
-                        tile.z() + frame.facing().dz());
-                send(player, new WrapperPlayServerSpawnEntity(r.entityIds[t], Optional.of(r.entityUuids[t]),
+                Vector3d pos = new Vector3d(
+                        latest.x() + tile.x() + latest.facing().dx(),
+                        latest.y() + tile.y() + latest.facing().dy(),
+                        latest.z() + tile.z() + latest.facing().dz());
+                send(player, new WrapperPlayServerSpawnEntity(inst.entityIds[t], Optional.of(inst.entityUuids[t]),
                         glow ? EntityTypes.GLOW_ITEM_FRAME : EntityTypes.ITEM_FRAME, pos, 0f, 0f, 0f,
-                        frame.facing().ordinal(), Optional.empty()));
-                send(player, metadata(r.entityIds[t], r.mapIds[t][Math.min(frameIndex, r.result.frames() - 1)]));
+                        latest.facing().ordinal(), Optional.empty()));
+                send(player, metadata(inst.entityIds[t], r.mapIds[t][frameIndex]));
+                v.entityToFrame.put(inst.entityIds[t], frame.id());
             }
+            inst.spawned = true;
+            inst.lastFrame = frameIndex;
         });
     }
 
@@ -312,32 +406,30 @@ public final class MapViewer implements FrameViewer, AutoCloseable {
 
     private void animate() {
         long now = System.currentTimeMillis();
-        Set<Rendered> stepped = new HashSet<>();
         for (Map.Entry<UUID, Viewer> entry : viewers.entrySet()) {
             Player player = null;
-            for (Map.Entry<UUID, Rendered> shown : entry.getValue().shown.entrySet()) {
-                Rendered r = shown.getValue();
-                if (r.result.frames() <= 1) {
+            for (Map.Entry<UUID, Instance> shown : entry.getValue().shown.entrySet()) {
+                Instance inst = shown.getValue();
+                if (!inst.spawned || inst.rendered.result.frames() <= 1) {
                     continue;
                 }
-                Frame frame = framesShown.get(shown.getKey());
+                Frame frame = frames.get(shown.getKey());
                 if (frame == null) {
                     continue;
                 }
-                int index = DecodedMedia.frameAt(r.result.delaysMs(), now - frame.animStart());
-                if (!stepped.contains(r) && index == r.currentFrame) {
+                int index = DecodedMedia.frameAt(inst.rendered.result.delaysMs(), now - frame.animStart());
+                if (index == inst.lastFrame) {
                     continue;
                 }
-                stepped.add(r);
-                r.currentFrame = index;
                 if (player == null) {
                     player = Bukkit.getPlayer(entry.getKey());
                     if (player == null) {
                         break;
                     }
                 }
-                for (int t = 0; t < r.entityIds.length; t++) {
-                    send(player, mapOnly(r.entityIds[t], r.mapIds[t][index]));
+                inst.lastFrame = index;
+                for (int t = 0; t < inst.entityIds.length; t++) {
+                    send(player, mapOnly(inst.entityIds[t], inst.rendered.mapIds[t][index]));
                 }
             }
         }
@@ -346,6 +438,7 @@ public final class MapViewer implements FrameViewer, AutoCloseable {
     @Override
     public void close() {
         Bukkit.getScheduler().cancelTask(taskId);
+        PacketEvents.getAPI().getEventManager().unregisterListener(interactListener);
         renderer.shutdownNow();
     }
 }

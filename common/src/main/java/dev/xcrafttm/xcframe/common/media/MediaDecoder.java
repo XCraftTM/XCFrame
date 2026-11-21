@@ -35,9 +35,17 @@ public final class MediaDecoder {
         try (ImageInputStream stream = ImageIO.createImageInputStream(new ByteArrayInputStream(data))) {
             ImageReader reader = readerFor(stream);
             try {
-                reader.setInput(stream, true, true);
-                return new Probe(reader.getFormatName().toLowerCase(java.util.Locale.ROOT), reader.getWidth(0),
-                        reader.getHeight(0));
+                String format = reader.getFormatName().toLowerCase(java.util.Locale.ROOT);
+                boolean gif = format.equals("gif");
+                reader.setInput(stream, !gif, !gif);
+                int width = reader.getWidth(0);
+                int height = reader.getHeight(0);
+                if (gif) {
+                    int[] canvas = gifCanvasSize(reader, width, height);
+                    width = canvas[0];
+                    height = canvas[1];
+                }
+                return new Probe(format, width, height);
             } finally {
                 reader.dispose();
             }
@@ -48,6 +56,42 @@ public final class MediaDecoder {
     @FunctionalInterface
     public interface FrameSink {
         void accept(int[] argb, int width, int height, int delayMs) throws IOException;
+    }
+
+    /** Header facts plus the first composited frame, for fast previews without decoding an entire GIF. */
+    public record Preview(int width, int height, int frameCount, int[] firstFrame) {
+    }
+
+    /** Decodes only the first frame and counts total frames without decoding the rest of a GIF. */
+    public static Preview decodePreview(byte[] data, int maxSide) throws IOException {
+        try (ImageInputStream stream = ImageIO.createImageInputStream(new ByteArrayInputStream(data))) {
+            ImageReader reader = readerFor(stream);
+            try {
+                String format = reader.getFormatName().toLowerCase(java.util.Locale.ROOT);
+                boolean gif = format.equals("gif");
+                reader.setInput(stream, false, false);
+                int frameCount = gif ? Math.max(1, reader.getNumImages(true)) : 1;
+                if (gif) {
+                    int[] canvasSize = gifCanvasSize(reader, reader.getWidth(0), reader.getHeight(0));
+                    checkSide(canvasSize[0], canvasSize[1], maxSide);
+                    checkSide(reader.getWidth(0), reader.getHeight(0), maxSide);
+                    BufferedImage frame = reader.read(0);
+                    IIOMetadata meta = reader.getImageMetadata(0);
+                    Node root = meta.getAsTree("javax_imageio_gif_image_1.0");
+                    Node descriptor = child(root, "ImageDescriptor");
+                    int left = descriptor == null ? 0 : intAttr(descriptor, "imageLeftPosition", 0);
+                    int top = descriptor == null ? 0 : intAttr(descriptor, "imageTopPosition", 0);
+                    int[] canvas = new int[canvasSize[0] * canvasSize[1]];
+                    draw(canvas, canvasSize[0], canvasSize[1], frame, left, top);
+                    return new Preview(canvasSize[0], canvasSize[1], frameCount, canvas);
+                }
+                checkSide(reader.getWidth(0), reader.getHeight(0), maxSide);
+                BufferedImage image = reader.read(0);
+                return new Preview(image.getWidth(), image.getHeight(), 1, toArgb(image));
+            } finally {
+                reader.dispose();
+            }
+        }
     }
 
     /** Number of frames (1 for still images). Scans the file without decoding pixels. */
@@ -131,9 +175,9 @@ public final class MediaDecoder {
         }
     }
 
-    private static void decodeGif(ImageReader reader, int maxSide, int maxFrames, FrameSink sink) throws IOException {
-        int canvasWidth = reader.getWidth(0);
-        int canvasHeight = reader.getHeight(0);
+    private static int[] gifCanvasSize(ImageReader reader, int fallbackWidth, int fallbackHeight) throws IOException {
+        int canvasWidth = fallbackWidth;
+        int canvasHeight = fallbackHeight;
         IIOMetadata streamMeta = reader.getStreamMetadata();
         if (streamMeta != null) {
             Node lsd = child(streamMeta.getAsTree("javax_imageio_gif_stream_1.0"), "LogicalScreenDescriptor");
@@ -142,17 +186,23 @@ public final class MediaDecoder {
                 canvasHeight = Math.max(canvasHeight, intAttr(lsd, "logicalScreenHeight", canvasHeight));
             }
         }
+        return new int[]{canvasWidth, canvasHeight};
+    }
+
+    private static void decodeGif(ImageReader reader, int maxSide, int maxFrames, FrameSink sink) throws IOException {
+        int[] canvasSize = gifCanvasSize(reader, reader.getWidth(0), reader.getHeight(0));
+        int canvasWidth = canvasSize[0];
+        int canvasHeight = canvasSize[1];
         checkSide(canvasWidth, canvasHeight, maxSide);
 
         int[] canvas = new int[canvasWidth * canvasHeight];
         int count = 0;
         for (int index = 0; ; index++) {
-            BufferedImage frame;
-            IIOMetadata meta;
+            int frameWidth;
+            int frameHeight;
             try {
-                checkSide(reader.getWidth(index), reader.getHeight(index), maxSide);
-                frame = reader.read(index);
-                meta = reader.getImageMetadata(index);
+                frameWidth = reader.getWidth(index);
+                frameHeight = reader.getHeight(index);
             } catch (IndexOutOfBoundsException end) {
                 break;
             } catch (IOException broken) {
@@ -163,6 +213,20 @@ public final class MediaDecoder {
             }
             if (count >= maxFrames) {
                 throw new IOException("GIF has more than " + maxFrames + " frames");
+            }
+            checkSide(frameWidth, frameHeight, maxSide);
+            BufferedImage frame;
+            IIOMetadata meta;
+            try {
+                frame = reader.read(index);
+                meta = reader.getImageMetadata(index);
+            } catch (IndexOutOfBoundsException end) {
+                break;
+            } catch (IOException broken) {
+                if (index == 0) {
+                    throw broken;
+                }
+                break; // Truncated GIF: keep the frames that decoded, like browsers do.
             }
             Node root = meta.getAsTree("javax_imageio_gif_image_1.0");
             Node descriptor = child(root, "ImageDescriptor");

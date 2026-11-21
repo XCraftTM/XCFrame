@@ -5,38 +5,61 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.GpuFormat;
 import com.mojang.renderpearl.api.commands.CommandEncoder;
 import com.mojang.renderpearl.api.device.GpuDevice;
+import com.mojang.renderpearl.api.textures.AddressMode;
 import com.mojang.renderpearl.api.textures.FilterMode;
+import com.mojang.renderpearl.api.textures.GpuSampler;
 import com.mojang.renderpearl.api.textures.GpuTexture;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.OptionalDouble;
 import net.minecraft.client.renderer.texture.AbstractTexture;
+import org.jspecify.annotations.Nullable;
 
 /**
- * One image on the GPU with a full mipmap chain and linear filtering, so large pictures stay smooth from far away
- * instead of shimmering like vanilla's nearest-filtered textures. The mip chain is built off-thread with
- * {@link #buildMips}; the constructor (render thread) only uploads.
+ * One image on the GPU with a full mipmap chain, linear filtering and up to 16× anisotropic filtering, so large
+ * pictures and fine text stay razor-sharp even when viewed at an angle on a wall. The mip chain is built off-thread
+ * with {@link #buildMips}; the constructor (render thread) only uploads.
  */
 public final class MediaTexture extends AbstractTexture {
 
+    private static @Nullable GpuSampler sharedMipSampler;
+
     private final long bytes;
+
+    private static GpuSampler mipSampler(GpuDevice device) {
+        if (sharedMipSampler == null) {
+            int aniso = Math.clamp(device.getDeviceInfo().limits().maxAnisotropy(), 1, 16);
+            sharedMipSampler = device.createSampler(AddressMode.CLAMP_TO_EDGE, AddressMode.CLAMP_TO_EDGE,
+                    FilterMode.LINEAR, FilterMode.LINEAR, aniso, OptionalDouble.empty());
+        }
+        return sharedMipSampler;
+    }
 
     /** Uploads the levels and closes them. */
     public MediaTexture(String label, List<NativeImage> mips) {
-        NativeImage base = mips.getFirst();
-        GpuDevice device = RenderSystem.getDevice();
-        this.texture = device.createTexture(label, GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING,
-                GpuFormat.RGBA8_UNORM, base.getWidth(), base.getHeight(), 1, mips.size());
-        this.textureView = device.createTextureView(this.texture);
-        this.sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR, mips.size() > 1);
-        CommandEncoder encoder = device.createCommandEncoder();
-        long total = 0;
-        for (int i = 0; i < mips.size(); i++) {
-            NativeImage level = mips.get(i);
-            encoder.writeToTexture(this.texture, level, i, 0, 0, 0);
-            total += (long) level.getWidth() * level.getHeight() * 4;
+        try {
+            NativeImage base = mips.getFirst();
+            GpuDevice device = RenderSystem.getDevice();
+            this.texture = device.createTexture(label, GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING,
+                    GpuFormat.RGBA8_UNORM, base.getWidth(), base.getHeight(), 1, mips.size());
+            this.textureView = device.createTextureView(this.texture);
+            this.sampler = mips.size() > 1
+                    ? mipSampler(device)
+                    : RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR, false);
+            CommandEncoder encoder = device.createCommandEncoder();
+            long total = 0;
+            for (int i = 0; i < mips.size(); i++) {
+                NativeImage level = mips.get(i);
+                encoder.writeToTexture(this.texture, level, i, 0, 0, 0);
+                total += (long) level.getWidth() * level.getHeight() * 4;
+            }
+            this.bytes = total;
+        } catch (RuntimeException | Error e) {
+            releaseTextures();
+            throw e;
+        } finally {
+            mips.forEach(NativeImage::close);
         }
-        mips.forEach(NativeImage::close);
-        this.bytes = total;
     }
 
     public long bytes() {
@@ -45,22 +68,27 @@ public final class MediaTexture extends AbstractTexture {
 
     /** Converts ARGB pixels into a NativeImage plus mip levels. Safe off the render thread. */
     public static List<NativeImage> buildMips(int[] argb, int width, int height) {
-        NativeImage base = new NativeImage(width, height, false);
-        for (int y = 0; y < height; y++) {
-            int row = y * width;
-            for (int x = 0; x < width; x++) {
-                base.setPixel(x, y, argb[row + x]);
-            }
-        }
         List<NativeImage> levels = new ArrayList<>();
-        levels.add(base);
-        int count = mipLevels(width, height);
-        NativeImage level = base;
-        for (int i = 1; i < count; i++) {
-            level = downsample(level);
-            levels.add(level);
+        try {
+            NativeImage base = new NativeImage(width, height, false);
+            levels.add(base);
+            for (int y = 0; y < height; y++) {
+                int row = y * width;
+                for (int x = 0; x < width; x++) {
+                    base.setPixel(x, y, argb[row + x]);
+                }
+            }
+            int count = mipLevels(width, height);
+            NativeImage level = base;
+            for (int i = 1; i < count; i++) {
+                level = downsample(level);
+                levels.add(level);
+            }
+            return levels;
+        } catch (RuntimeException | Error e) {
+            levels.forEach(NativeImage::close);
+            throw e;
         }
-        return levels;
     }
 
     static int mipLevels(int width, int height) {

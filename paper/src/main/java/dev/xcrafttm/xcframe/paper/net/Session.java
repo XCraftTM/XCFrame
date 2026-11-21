@@ -20,6 +20,7 @@ public final class Session {
 
     private final UUID playerId;
     private State state = State.PENDING;
+    private boolean awaitingChannels;
     private String modVersion = "";
     private int maxTextureSize = 2048;
     private String world = "";
@@ -48,6 +49,14 @@ public final class Session {
 
     public boolean modded() {
         return state == State.MODDED;
+    }
+
+    public boolean awaitingChannels() {
+        return awaitingChannels;
+    }
+
+    public void awaitingChannels(boolean value) {
+        this.awaitingChannels = value;
     }
 
     public String modVersion() {

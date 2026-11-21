@@ -8,10 +8,10 @@ help: |-
     <#ffd27a>/xcf wand</#ffd27a> <#b8a8ff>· select a rectangle, then</#b8a8ff> <#ffd27a>/xcf place</#ffd27a>
     <#ffd27a>/xcf library</#ffd27a> <#b8a8ff>· all images, click one to place it</#b8a8ff>
     <#ffd27a>/xcf upload</#ffd27a> <#b8a8ff>· upload your own file in the browser</#b8a8ff>
-    <#ffd27a>/xcf info</#ffd27a><#b8a8ff>,</#b8a8ff> <#ffd27a>remove</#ffd27a><#b8a8ff>,</#b8a8ff> <#ffd27a>resize</#ffd27a> <white>WxH</white><#b8a8ff>,</#b8a8ff> <#ffd27a>move</#ffd27a> <white><dir> [blocks]</white>
+    <#ffd27a>/xcf info</#ffd27a><#b8a8ff>,</#b8a8ff> <#ffd27a>edit</#ffd27a><#b8a8ff>,</#b8a8ff> <#ffd27a>remove</#ffd27a><#b8a8ff>,</#b8a8ff> <#ffd27a>resize</#ffd27a> <white>WxH</white><#b8a8ff>,</#b8a8ff> <#ffd27a>move</#ffd27a> <white><dir> [blocks]</white>
     <#ffd27a>/xcf rotate</#ffd27a><#b8a8ff>,</#b8a8ff> <#ffd27a>fit</#ffd27a> <white><stretch|fit|fill></white><#b8a8ff>,</#b8a8ff> <#ffd27a>light</#ffd27a> <white><world|bright></white><#b8a8ff>,</#b8a8ff> <#ffd27a>set</#ffd27a> <white><name|url></white>
     <#ffd27a>/xcf list</#ffd27a> <#b8a8ff>· your frames</#b8a8ff>
-    <#b8a8ff>With the XCFrame mod: right-click a frame to edit it.</#b8a8ff>
+    <#b8a8ff>Shift + right-click any frame you can edit to open the editor.</#b8a8ff>
 
 no-permission: "<prefix> <#ff7a7a>You are not allowed to do that.</#ff7a7a>"
 players-only: "<prefix> <#ff7a7a>Only players can use this.</#ff7a7a>"
@@ -30,6 +30,7 @@ wand.corner2: "<prefix> <#7af0ff>Corner 2</#7af0ff> <white><x> <y> <z></white>"
 wand.ready: "<prefix> <#7dffb0>Selection ready:</#7dffb0> <white><size> blocks</white> <#b8a8ff>· now</#b8a8ff> <#ffd27a>/xcf place <name|url></#ffd27a>"
 wand.not-plane: "<prefix> <#ff7a7a>Both corners must be on the same flat wall face.</#ff7a7a>"
 wand.incomplete: "<prefix> <#ff7a7a>Your wand selection is incomplete or not on one wall. Set both corners again.</#ff7a7a>"
+wand.cleared: "<prefix> <#7af0ff>Wand selection cleared.</#7af0ff>"
 
 place.no-target: "<prefix> <#ff7a7a>Look at a wall, floor or ceiling first.</#ff7a7a>"
 place.loading: "<prefix> <#7af0ff>Loading the image ...</#7af0ff>"
@@ -97,3 +98,22 @@ web.sending: "Uploading ..."
 web.error: "Something went wrong. Please try again."
 web.expired-title: "This link has expired"
 web.expired: "Upload links work once and only for a few minutes. Run /xcf upload in game for a new one."
+
+dialog.edit.title: "<gradient:#2ee6d6:#7af0ff><b>Edit Frame</b></gradient>"
+dialog.field.media: "<#b8a8ff>Image (name, hash or URL)</#b8a8ff>"
+dialog.field.width: "<#b8a8ff>Width (blocks)</#b8a8ff>"
+dialog.field.height: "<#b8a8ff>Height (blocks)</#b8a8ff>"
+dialog.field.offset-u: "<#b8a8ff>Horizontal Offset (blocks)</#b8a8ff>"
+dialog.field.offset-v: "<#b8a8ff>Vertical Offset (blocks)</#b8a8ff>"
+dialog.field.rotation: "<#b8a8ff>Rotation</#b8a8ff>"
+dialog.field.fit: "<#b8a8ff>Fit Mode</#b8a8ff>"
+dialog.field.bright: "<#b8a8ff>Full-Bright Lighting</#b8a8ff>"
+dialog.fit.fit: "<#b8a8ff>Fit</#b8a8ff>"
+dialog.fit.fill: "<#b8a8ff>Fill</#b8a8ff>"
+dialog.fit.stretch: "<#b8a8ff>Stretch</#b8a8ff>"
+dialog.apply: "<#7dffb0>✔ Apply</#7dffb0>"
+dialog.cancel: "<#c0d0d8>✖ Cancel</#c0d0d8>"
+dialog.delete.button: "<#ff7a7a>🗑 Delete</#ff7a7a>"
+dialog.delete.title: "<#ff7a7a><b>🗑 Delete Frame?</b></#ff7a7a>"
+dialog.delete.body: "Remove frame <white><name></white> from this wall?"
+dialog.delete.confirm: "<#ff5555>⚠ Really Delete</#ff5555>"

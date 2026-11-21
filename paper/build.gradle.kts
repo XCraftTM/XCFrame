@@ -14,6 +14,8 @@ repositories {
 dependencies {
     compileOnly("io.papermc.paper:paper-api:${property("paper_api_version")}")
     implementation(project(":common"))
+    // Pure-Java WebP reader for ImageIO so WebP URLs and uploads decode out of the box.
+    implementation("com.twelvemonkeys.imageio:imageio-webp:${property("twelvemonkeys_version")}")
     // Map fallback for vanilla clients. Installed as its own plugin; only the fallback package touches it.
     compileOnly("com.github.retrooper:packetevents-spigot:${property("packetevents_version")}")
 
@@ -41,6 +43,10 @@ tasks.jar {
 tasks.shadowJar {
     archiveBaseName.set("XCFrame-Paper")
     archiveClassifier.set("")
+    filesMatching("META-INF/services/**") {
+        duplicatesStrategy = DuplicatesStrategy.INCLUDE
+    }
+    mergeServiceFiles()
     exclude("META-INF/maven/**")
 }
 

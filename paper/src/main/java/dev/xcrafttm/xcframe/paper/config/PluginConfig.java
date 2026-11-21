@@ -35,6 +35,7 @@ public record PluginConfig(
         int webPort,
         String webPublicUrl,
         int tokenMinutes,
+        boolean webServeMedia,
         boolean fallbackEnabled,
         boolean dithering,
         int fallbackGifMaxFrames,
@@ -71,7 +72,7 @@ public record PluginConfig(
         }
         return new PluginConfig(
                 c.getString("language", "en").toLowerCase(Locale.ROOT),
-                clamp(c.getInt("media.max-pixel-size", 2048), 128, 8192),
+                clamp(c.getInt("media.max-pixel-size", 4096), 128, 8192),
                 (long) (c.getDouble("media.max-file-size-mb", 16) * MIB),
                 clamp(c.getInt("media.max-source-pixel-size", 8192), 256, 32768),
                 c.getStringList("media.allowed-formats").stream()
@@ -95,6 +96,7 @@ public record PluginConfig(
                 clamp(c.getInt("web.port", 8765), 1, 65535),
                 publicUrl,
                 clamp(c.getInt("web.token-minutes", 10), 1, 1440),
+                c.getBoolean("web.serve-media", false),
                 c.getBoolean("fallback.enabled", true),
                 c.getBoolean("fallback.dithering", true),
                 clamp(c.getInt("fallback.gif-max-frames", 60), 1, 500),

@@ -79,9 +79,18 @@ public final class Network {
         handler.accept(player, packet);
     }
 
-    /** Sends a packet if the client listens on its channel (Bukkit drops it silently otherwise). */
-    public void send(Player player, Packet packet) {
+    /** Sends a packet if the plugin is enabled and the client listens on its channel. */
+    public boolean send(Player player, Packet packet) {
+        if (!plugin.isEnabled()) {
+            return false;
+        }
+        if (!listens(player, packet.type())) {
+            logger.warning("Skipping " + packet.type().channel() + " to " + player.getName()
+                    + ": client has not registered this channel");
+            return false;
+        }
         player.sendPluginMessage(plugin, packet.type().channel(), Packets.encode(packet));
+        return true;
     }
 
     public boolean listens(Player player, PacketType<?> type) {

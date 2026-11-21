@@ -61,8 +61,8 @@ public final class Messages {
     }
 
     private String raw(String key) {
-        String value = texts.getString(key);
-        if (value == null && fallback != null) {
+        String value = texts.isString(key) ? texts.getString(key) : null;
+        if (value == null && fallback != null && fallback.isString(key)) {
             value = fallback.getString(key);
         }
         return value != null ? value : "<#ff7a7a>" + key;

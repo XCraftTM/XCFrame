@@ -35,7 +35,7 @@ public record Frame(
 
     public FrameData toData(MediaInfo media, boolean editable) {
         return new FrameData(id, world, x, y, z, facing, rotation, width, height, offsetU, offsetV, mediaHash,
-                media.type(), media.width(), media.height(), animStart, fit, fullBright, editable);
+                media.name(), media.type(), media.width(), media.height(), animStart, fit, fullBright, editable);
     }
 
     public Frame withMedia(String hash, long newAnimStart) {

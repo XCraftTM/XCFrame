@@ -49,7 +49,15 @@ public final class XCFrameClient implements ClientModInitializer {
     private MediaManager media;
     private FrameRenderer renderer;
     private ClientUploads uploads;
+    private static final int MAX_HELLO_ATTEMPTS = 8;
+    private static final long HELLO_RETRY_MS = 1000;
+
     private String version = "unknown";
+    private boolean joined;
+    /** The connection the current handshake belongs to. */
+    private net.minecraft.client.multiplayer.@org.jspecify.annotations.Nullable ClientPacketListener connection;
+    private int helloAttempts;
+    private long nextHelloAt;
     private KeyMapping uploadKey;
     private KeyMapping toggleKey;
 
@@ -76,7 +84,7 @@ public final class XCFrameClient implements ClientModInitializer {
         network.register();
         MediaCache cache = new MediaCache(FabricLoader.getInstance().getGameDir().resolve("xcframe-cache"),
                 () -> config.cacheSizeMb, workers);
-        media = new MediaManager(network, cache, config, workers);
+        media = new MediaManager(network, cache, server, config, workers);
         renderer = new FrameRenderer(frames, media, server, config);
         uploads = new ClientUploads(network, server, workers);
 
@@ -126,15 +134,42 @@ public final class XCFrameClient implements ClientModInitializer {
     }
 
     private void registerEvents() {
-        ClientPlayConnectionEvents.JOIN.register((listener, sender, client) -> client.execute(this::trySendHello));
-        ServerboundPlayChannelEvents.REGISTER.register((listener, sender, client, channels) -> {
-            Identifier hello = XCPayload.type(Packets.HELLO).id();
-            if (channels.contains(hello)) {
-                client.execute(this::trySendHello);
+        // Queue both JOIN and DISCONNECT on the main client thread so a queued DISCONNECT reset can never run after
+        // a fast rejoin's JOIN, and reset state on every JOIN (covers proxy switches / re-configuration too).
+        // Waiting until the next END_CLIENT_TICK ensures Fabric's initial minecraft:register reaches Paper first.
+        ClientPlayConnectionEvents.JOIN.register((listener, sender, client) -> client.execute(() -> {
+            reset();
+            connection = listener;
+            joined = true;
+        }));
+        // Fabric can report the old connection's DISCONNECT late, after the next server was joined. Only reset for
+        // the connection we are on, otherwise the stale reset would cancel the new handshake (hello never sent).
+        ClientPlayConnectionEvents.DISCONNECT.register((listener, client) -> client.execute(() -> {
+            if (connection == null || connection == listener) {
+                reset();
+                connection = null;
+            } else {
+                LOGGER.debug("Ignoring late disconnect of a previous connection");
+            }
+        }));
+        // If the server registers xcframe:hello later (e.g. proxy transfer or plugin reload), re-arm the handshake.
+        Identifier helloChannel = XCPayload.type(Packets.HELLO).id();
+        ServerboundPlayChannelEvents.REGISTER.register((handler, sender, client, channels) -> {
+            if (channels.contains(helloChannel)) {
+                client.execute(() -> {
+                    if (!server.active()) {
+                        joined = true;
+                        helloAttempts = 0;
+                        nextHelloAt = 0;
+                    }
+                });
             }
         });
-        ClientPlayConnectionEvents.DISCONNECT.register((listener, client) -> client.execute(this::reset));
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            if (joined && !server.active() && helloAttempts < MAX_HELLO_ATTEMPTS
+                    && System.currentTimeMillis() >= nextHelloAt && network.canSend(Packets.HELLO)) {
+                trySendHello();
+            }
             media.tick();
             uploads.tick();
             while (uploadKey.consumeClick()) {
@@ -181,22 +216,31 @@ public final class XCFrameClient implements ClientModInitializer {
     }
 
     private void trySendHello() {
-        if (server.helloSent() || !network.canSend(Packets.HELLO)) {
+        if (server.active() || !network.canSend(Packets.HELLO)) {
             return;
         }
-        LOGGER.info("Server supports XCFrame, sending hello (receiving {} XCFrame channels)",
-                net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.getReceived().stream()
-                        .filter(id -> id.getNamespace().equals(XCFrameConstants.NAMESPACE)).count());
+        helloAttempts++;
+        nextHelloAt = System.currentTimeMillis() + HELLO_RETRY_MS;
+        if (helloAttempts == 1) {
+            LOGGER.info("Server supports XCFrame, sending hello (receiving {} XCFrame channels)",
+                    net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.getReceived().stream()
+                            .filter(id -> id.getNamespace().equals(XCFrameConstants.NAMESPACE)).count());
+        } else {
+            LOGGER.debug("Retrying XCFrame hello (attempt {}/{})", helloAttempts, MAX_HELLO_ATTEMPTS);
+        }
         server.helloSent(true);
         network.send(new HelloPacket(version, config.maxTextureSize));
-        LOGGER.debug("Sent hello");
     }
 
     private void reset() {
+        joined = false;
+        helloAttempts = 0;
+        nextHelloAt = 0;
         frames.clear();
         server.reset();
         media.clear();
         uploads.reset();
+        LibraryScreen.clearKnown();
     }
 
     public void openUpload() {

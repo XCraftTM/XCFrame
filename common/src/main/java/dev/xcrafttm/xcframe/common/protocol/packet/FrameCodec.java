@@ -26,6 +26,7 @@ public final class FrameCodec {
                 .writeFloat(frame.width()).writeFloat(frame.height())
                 .writeFloat(frame.offsetU()).writeFloat(frame.offsetV())
                 .writeString(frame.mediaHash())
+                .writeString(frame.mediaName())
                 .writeByte(frame.mediaType().ordinal())
                 .writeVarInt(frame.mediaWidth()).writeVarInt(frame.mediaHeight())
                 .writeLong(frame.animStart())
@@ -44,6 +45,7 @@ public final class FrameCodec {
                 in.readFloat(), in.readFloat(),
                 in.readFloat(), in.readFloat(),
                 Hashes.readHash(in),
+                in.readString(64),
                 MediaType.byId(in.readByte()),
                 in.readVarInt(), in.readVarInt(),
                 in.readLong(),

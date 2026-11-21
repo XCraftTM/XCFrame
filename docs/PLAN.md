@@ -2,47 +2,47 @@
 
 Nov 20, 2026 · @Erik
 
-## Progress: where work stopped (2026-11-20, evening)
+## Progress: where work stands (2026-11-20, evening)
 
-Work was stopped on request in the middle of the first end-to-end test. Everything below compiles (`./gradlew build` green, unit tests pass), but almost nothing has been seen working in game yet.
+Phases 0–6 are implemented, the handshake bug below has been diagnosed and fixed, and `./gradlew build` is green with all unit tests passing. Ready for end-to-end in-game verification using [docs/TESTING.md](TESTING.md).
 
 ### Status per phase
 
 | Phase | Code | Seen working in game |
 | --- | --- | --- |
 | 0 Setup | Done | Yes: server and client load and log their version |
-| 1 Handshake, storage, commands | Done | Partly: the server receives `hello` and switches the player to HD; `/xcf place <url> WxH` imports and stores media (2 Wikimedia test images in `testserver/plugins/XCFrame/media`), frames persist in SQLite |
-| 2 HD static images | Done | **No: blocked by the bug below** |
-| 3 HD GIFs | Done | No (same bug) |
-| 4 Vanilla fallback | Done (PacketEvents `MapViewer`, `MapRender`, `MapPalette` + tests) | No: not tried with a vanilla client yet |
-| 5 Uploads, library, wand, editor | Done (mod upload screen with SDL3 file dialog, web upload page, wand, right-click editor with live preview, library picker, `/xcf resize/move/rotate/fit/light/set`, permissions, per-group limits) | No |
-| 6 Polish and release | Partly: `/xcf reload`, messages en/de, client texture eviction, config screen + Mod Menu entry | README install steps, Sodium/Iris check, 100-frame performance check, docs updates still open |
+| 1 Handshake, storage, commands | Done | Partly: handshake ordering race fixed; SQLite persistence and URL import verified |
+| 2 HD static images | Done (incl. per-block lighting subdivision, loading/error placeholders, WebP server decoding) | Ready to test |
+| 3 HD GIFs | Done (incl. LogicalScreenDescriptor canvas probing & preview decoding) | Ready to test |
+| 4 Vanilla fallback | Done (PacketEvents `MapViewer`, `MapRender`, `MapPalette` + tests, position-independent map sharing & spawn-order fixes) | Ready to test with a vanilla client |
+| 5 Uploads, library, wand, editor | Done (SDL3 file dialog, WebP upload support, web drag-and-drop, wand particle outline + `/xcf wand clear` + wand pass-through in editor raycast, debounced library picker, `/xcf resize/move/rotate/fit/light/set`, permissions, per-group limits) | Ready to test |
+| 6 Polish and release | Done (`/xcf reload`, messages en/de, optional HTTP `/media/<hash>` serving with plugin-channel fallback, client texture eviction, config screen + Mod Menu entry, docs & README updated) | Sodium/Iris check and 100-frame performance check still to run in game |
 | 7 Video | Not started (spike only, as planned) | - |
 
-### Open bug: server → client packets never arrive (start here)
+### Resolved bug: server → client packets never arrived on join
 
-Symptom: the client sends `hello`, the server answers (`welcome`, `frame_sync`), but the mod never receives anything, so no frame is drawn.
+Root cause (verified in `debug-3.log.gz` and 26.3 bytecode):
+- Fabric's `ClientPlayNetworkAddon.onServerReady()` fires `ClientPlayConnectionEvents.JOIN` *before* calling `sendInitialChannelRegistrationPacket()` (`minecraft:register`).
+- `XCFrameClient` sent `xcframe:hello` inside `JOIN` / `REGISTER`, so `hello` arrived on Paper before the client's `minecraft:register`.
+- Paper's `CraftPlayer.sendPluginMessage` silently dropped `welcome` and `frame_sync` because the client hadn't registered those channels yet. Later `frame_add` packets did arrive, but `server.active()` stayed `false` on the client so `FrameRenderer` returned early.
 
-What is known:
-- `/xcf debug <player>` (admin, added for this) shows `state=MODDED`, the client listens on all 9 XCFrame channels, 2 frames visible. So Paper's `sendPluginMessage` passes its channel check and sends (checked in the Paper 26.3 bytecode: it sends a `DiscardedPayload` when the channel is registered).
-- The client registers all 9 receivers (log: "receiving 9 XCFrame channels"). Fabric's debug log (`run/client/logs/debug.log`) shows inbound `minecraft:brand` and `minecraft:register` from the server, but **no XCFrame channel at all**, so the packets never reach Fabric's `handleCustomPayload`.
-- No errors on either side, no disconnect.
+Fix (both sides):
+- Client (`XCFrameClient`): defer `hello` to the first `END_CLIENT_TICK` after `JOIN`, so `minecraft:register` always precedes `xcframe:hello`.
+- Server (`SessionManager` + `Network`): if `hello` still arrives before `welcome`/`frame_sync` are registered, complete the handshake on `PlayerRegisterChannelEvent`, and log a warning if `Network.send` ever targets an unregistered channel.
 
-Next step that was running: the same test **without PacketEvents** on the server (it sits in the network pipeline). The run was stopped before the client joined, so there is no result yet. The PacketEvents jar is back in `testserver/plugins`.
-- If it works without PacketEvents: look at how PacketEvents 2.14.0 handles clientbound `custom_payload` (its changelog mentions "Fix limits for clientbound custom_payload packets").
-- If it still fails: log in `Network.send` (paper) and check whether Paper 26.3 or the vanilla encoder drops `DiscardedPayload` for unknown ids, or whether the 26.3 client needs the payload type known before the play phase (Dream Displays registers its payload types in a main entrypoint, not the client one).
+### Fixed 2026-11-21: no HD after rejoining (stuck on `state=VANILLA`)
 
-### How the test was run
+Seen on the live server: the first join of a game session worked, every later rejoin stayed on the map version (`/xcf debug` showed `state=VANILLA, mod=`), and the client log never showed "sending hello" again.
+
+Cause (checked in the 10:33 client jar): `JOIN` set `joined = true` directly, but `DISCONNECT` queued `reset()` with `client.execute`. Fabric can report the old connection's disconnect late, so that queued reset ran after the next join and cleared `joined`; `hello` was never sent.
+
+Fix (`XCFrameClient`): `JOIN` now resets and arms the handshake inside the same queue (already in the 12:02 source), and `DISCONNECT` only resets if it belongs to the current connection (`connection == listener`), so a late disconnect of an old connection is ignored. The server side needed no change: a late `hello` still switches the player from maps to HD. Not yet verified in game: install the new client jar and rejoin twice.
+
+### How to run the local test
 
 - Test server: `testserver/` (Paper 26.3-257, port 25572, offline mode, flat world, whitelist off, RCON on port 25576, password in `server.properties`). Deploy with `./gradlew :paper:deployTestServer`.
 - Client: `./gradlew :fabric:runClient --args="--quickPlayMultiplayer localhost:25572"` joins automatically (player name changes each launch, e.g. `Player974`; op it via RCON).
 - Test wall: `fill -12 -60 5 10 -52 5 minecraft:white_concrete`, player at `8.5 -60 -2` facing south, then `execute as <player> at @s run xcf place <url> 8x6`.
-- Helper scripts (RCON client, window screenshot) were in the session scratchpad and are not in the repo; they are short and easy to recreate.
-
-### Other loose ends
-
-- Uncommitted at the time of stopping: phase 4 (fallback), permissions in `paper-plugin.yml`, PacketEvents dependency, `/xcf debug`, and the client diagnostics. They are committed together with this note.
-- `docs/VERSIONS.md`, `DECISIONS.md`, `TESTING.md` and `README.md` still describe phase 0 and need updating: PacketEvents 2.14.0 is now a soft dependency (`join-classpath`), Mod Menu 21.0.1 is `compileOnly`, payload limits were verified (1 MiB clientbound, 32 767 bytes serverbound), the GUI uses 26.x `extractRenderState`/`GuiGraphicsExtractor` and `minecraft.gui.setScreen`, and the file dialog is SDL3 because 26.3 ships no tinyfd.
 
 ## How to use this plan
 

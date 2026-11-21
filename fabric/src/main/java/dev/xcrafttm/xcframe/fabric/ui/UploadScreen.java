@@ -1,7 +1,6 @@
 package dev.xcrafttm.xcframe.fabric.ui;
 
 import com.mojang.blaze3d.platform.NativeImage;
-import dev.xcrafttm.xcframe.common.media.DecodedMedia;
 import dev.xcrafttm.xcframe.common.media.MediaDecoder;
 import dev.xcrafttm.xcframe.common.protocol.packet.UploadResultPacket;
 import dev.xcrafttm.xcframe.fabric.XCFrameClient;
@@ -9,13 +8,13 @@ import dev.xcrafttm.xcframe.fabric.media.MediaTexture;
 import dev.xcrafttm.xcframe.fabric.upload.ClientUploads;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -28,12 +27,12 @@ import org.jspecify.annotations.Nullable;
 public final class UploadScreen extends XCScreen {
 
     private static final Identifier PREVIEW = Identifier.fromNamespaceAndPath("xcframe", "upload_preview");
-    private static final int PREVIEW_SIZE = 120;
+    private static final int PREVIEW_SIZE = 104;
 
     private final @Nullable Consumer<String> onUploaded;
-    private EditBox path;
-    private Button browse;
-    private Button upload;
+    private XCWidgets.StyledEditBox path;
+    private XCWidgets.FlatButton browse;
+    private XCWidgets.FlatButton upload;
     private @Nullable byte[] fileData;
     private String fileName = "";
     private int previewWidth;
@@ -46,7 +45,7 @@ public final class UploadScreen extends XCScreen {
     private int loadToken;
 
     public UploadScreen(@Nullable Screen parent, @Nullable Consumer<String> onUploaded) {
-        super(Component.translatable("xcframe.upload.title"), parent, 260, 280);
+        super(Component.translatable("xcframe.upload.title"), parent, 280, 260);
         this.onUploaded = onUploaded;
     }
 
@@ -54,22 +53,25 @@ public final class UploadScreen extends XCScreen {
     protected void init() {
         super.init();
         int x = left();
-        int w = panelWidth - 2 * PAD;
+        int w = contentWidth();
         String old = path == null ? "" : path.getValue();
-        path = new EditBox(font, x, row(0) + 10, w - 74, 20, Component.translatable("xcframe.upload.path"));
+        path = addRenderableWidget(new XCWidgets.StyledEditBox(font, x, panelY + 40, w - 76, 20,
+                Component.translatable("xcframe.upload.path"), true));
         path.setMaxLength(1024);
         path.setHint(Component.translatable("xcframe.upload.path_hint"));
         path.setValue(old);
         path.setResponder(value -> fileData = null);
-        addRenderableWidget(path);
-        browse = addRenderableWidget(Button.builder(Component.translatable("xcframe.upload.browse"), b -> browse())
-                .bounds(x + w - 70, row(0) + 10, 70, 20).build());
-        addRenderableWidget(Button.builder(Component.translatable("xcframe.upload.load"), b -> loadFile())
-                .bounds(x, row(1) + 12, 80, 20).build());
-        upload = addRenderableWidget(Button.builder(Component.translatable("xcframe.upload.send"), b -> send())
-                .bounds(x, panelY + panelHeight - 30, 100, 20).build());
-        addRenderableWidget(Button.builder(Component.translatable("xcframe.close"), b -> onClose())
-                .bounds(x + 106, panelY + panelHeight - 30, 80, 20).build());
+        browse = addRenderableWidget(new XCWidgets.FlatButton(font, x + w - 72, panelY + 40, 72, 20,
+                Component.translatable("xcframe.upload.browse"), XCWidgets.Tone.AQUA, PixelIcons::gallery,
+                this::browse));
+        addRenderableWidget(new XCWidgets.FlatButton(font, x, panelY + 65, 84, 20,
+                Component.translatable("xcframe.upload.load"), XCWidgets.Tone.GOLD, null, this::loadFile));
+
+        int bottom = panelY + panelHeight - 30;
+        upload = addRenderableWidget(new XCWidgets.FlatButton(font, x, bottom, 108, 20,
+                Component.translatable("xcframe.upload.send"), XCWidgets.Tone.GREEN, PixelIcons::upload, this::send));
+        addRenderableWidget(new XCWidgets.FlatButton(font, x + w - 78, bottom, 78, 20,
+                Component.translatable("xcframe.close"), XCWidgets.Tone.SLATE, PixelIcons::cross, this::onClose));
         updateButtons();
         XCFrameClient mod = XCFrameClient.get();
         if (!mod.uploads().allowed()) {
@@ -90,7 +92,7 @@ public final class UploadScreen extends XCScreen {
 
     private void browse() {
         if (!FileDialog.open(chosen -> {
-            if (chosen != null) {
+            if (chosen != null && minecraft != null && minecraft.gui.screen() == this) {
                 path.setValue(chosen);
                 loadFile();
             }
@@ -107,7 +109,16 @@ public final class UploadScreen extends XCScreen {
         if (text.isEmpty()) {
             return;
         }
-        Path file = Path.of(text);
+        Path file;
+        try {
+            file = Path.of(text);
+        } catch (InvalidPathException e) {
+            fileData = null;
+            hasPreview = false;
+            setStatus(Component.translatable("xcframe.upload.cannot_read", e.getMessage()), RED);
+            updateButtons();
+            return;
+        }
         long max = XCFrameClient.get().uploads().maxBytes();
         int token = ++loadToken;
         setStatus(Component.translatable("xcframe.upload.reading"), LIGHT_AQUA);
@@ -119,14 +130,23 @@ public final class UploadScreen extends XCScreen {
                             .getString());
                 }
                 byte[] data = Files.readAllBytes(file);
-                DecodedMedia preview = MediaDecoder.decode(data, 8192, 1000, 400_000_000L);
-                int[] scaled = fitPreview(preview);
-                return new Loaded(data, file.getFileName().toString(), preview, scaled);
+                Path namePart = file.getFileName();
+                String name = namePart == null ? "upload" : namePart.toString();
+                try {
+                    MediaDecoder.Preview preview = MediaDecoder.decodePreview(data, 8192);
+                    int[] scaled = fitPreview(preview);
+                    return new Loaded(data, name, preview, scaled);
+                } catch (IOException e) {
+                    if (isWebpHeader(data)) {
+                        return new Loaded(data, name, null, null);
+                    }
+                    throw e;
+                }
             } catch (IOException e) {
                 throw new RuntimeException(e.getMessage(), e);
             }
         }).whenComplete((loaded, error) -> minecraft.execute(() -> {
-            if (token != loadToken) {
+            if (token != loadToken || minecraft.gui.screen() != this) {
                 return;
             }
             if (error != null) {
@@ -138,29 +158,42 @@ public final class UploadScreen extends XCScreen {
             } else {
                 fileData = loaded.data();
                 fileName = loaded.name();
-                showPreview(loaded.preview(), loaded.size());
-                setStatus(Component.translatable("xcframe.upload.ready", fileName,
-                        loaded.preview().width() + "×" + loaded.preview().height(),
-                        loaded.preview().frames().size(), String.format("%.1f", fileData.length / 1024.0 / 1024.0)),
-                        GREEN);
+                if (loaded.preview() != null && loaded.size() != null) {
+                    showPreview(loaded.preview(), loaded.size());
+                    setStatus(Component.translatable("xcframe.upload.ready", fileName,
+                                    loaded.preview().width() + "×" + loaded.preview().height(),
+                                    loaded.preview().frameCount(),
+                                    String.format(Locale.ROOT, "%.1f", fileData.length / 1024.0 / 1024.0)),
+                            GREEN);
+                } else {
+                    hasPreview = false;
+                    setStatus(Component.translatable("xcframe.upload.ready_no_preview", fileName,
+                                    String.format(Locale.ROOT, "%.1f", fileData.length / 1024.0 / 1024.0)),
+                            GREEN);
+                }
             }
             updateButtons();
         }));
     }
 
-    private record Loaded(byte[] data, String name, DecodedMedia preview, int[] size) {
+    private static boolean isWebpHeader(byte[] data) {
+        return data.length >= 12
+                && data[0] == 'R' && data[1] == 'I' && data[2] == 'F' && data[3] == 'F'
+                && data[8] == 'W' && data[9] == 'E' && data[10] == 'B' && data[11] == 'P';
     }
 
-    private static int[] fitPreview(DecodedMedia media) {
+    private record Loaded(byte[] data, String name, MediaDecoder.@Nullable Preview preview, int @Nullable [] size) {
+    }
+
+    private static int[] fitPreview(MediaDecoder.Preview media) {
         double scale = Math.min(1.0, (double) PREVIEW_SIZE * 2 / Math.max(media.width(), media.height()));
         return new int[]{Math.max(1, (int) (media.width() * scale)), Math.max(1, (int) (media.height() * scale))};
     }
 
-    private void showPreview(DecodedMedia media, int[] size) {
-        // Downscale on this thread is fine for a 240 px thumbnail.
+    private void showPreview(MediaDecoder.Preview media, int[] size) {
         int w = size[0];
         int h = size[1];
-        int[] src = media.frames().getFirst();
+        int[] src = media.firstFrame();
         int[] dst = new int[w * h];
         for (int y = 0; y < h; y++) {
             int sy = (int) ((long) y * media.height() / h);
@@ -206,29 +239,32 @@ public final class UploadScreen extends XCScreen {
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
         super.extractRenderState(graphics, mouseX, mouseY, a);
         int x = left();
-        label(graphics, Component.translatable("xcframe.upload.file"), x, row(0), LAVENDER);
-        int previewTop = row(2) + 8;
+        int w = contentWidth();
+        label(graphics, Component.translatable("xcframe.upload.file"), x, panelY + 28, LAVENDER);
+        int previewTop = panelY + 92;
         if (hasPreview) {
             double scale = Math.min(1.0, (double) PREVIEW_SIZE / Math.max(previewWidth, previewHeight));
-            int w = (int) (previewWidth * scale);
-            int h = (int) (previewHeight * scale);
-            graphics.outline(x - 1, previewTop - 1, w + 2, h + 2, AQUA);
-            graphics.blit(PREVIEW, x, previewTop, x + w, previewTop + h, 0, 1, 0, 1);
+            int pw = (int) (previewWidth * scale);
+            int ph = (int) (previewHeight * scale);
+            graphics.outline(x - 1, previewTop - 1, pw + 2, ph + 2, AQUA);
+            graphics.blit(PREVIEW, x, previewTop, x + pw, previewTop + ph, 0, 1, 0, 1);
         }
         int textY = previewTop + PREVIEW_SIZE + 6;
-        graphics.textWithWordWrap(font, status, x, textY, panelWidth - 2 * PAD, statusColor, true);
+        graphics.textWithWordWrap(font, status, x, textY, w, statusColor, true);
         if (running != null && !running.finished()) {
-            int barY = textY + 22;
-            int barW = panelWidth - 2 * PAD;
-            graphics.fill(x, barY, x + barW, barY + 6, 0xFF12303A);
-            graphics.fill(x, barY, x + (int) (barW * running.progress()), barY + 6, AQUA);
+            int barY = textY + 20;
+            graphics.fill(x, barY, x + w, barY + 6, 0xFF122334);
+            graphics.fill(x, barY, x + (int) (w * running.progress()), barY + 6, AQUA);
+            graphics.outline(x, barY, w, 6, XCWidgets.BORDER_DARK);
         } else if (uploadedName != null && onUploaded == null) {
-            label(graphics, Component.translatable("xcframe.upload.place_hint", uploadedName), x, textY + 22, GOLD);
+            label(graphics, Component.translatable("xcframe.upload.place_hint", uploadedName), x, textY + 18, GOLD);
         }
+        divider(graphics, panelY + panelHeight - 36);
     }
 
     @Override
     public void removed() {
+        loadToken++;
         if (hasPreview && minecraft != null) {
             minecraft.getTextureManager().release(PREVIEW);
             hasPreview = false;

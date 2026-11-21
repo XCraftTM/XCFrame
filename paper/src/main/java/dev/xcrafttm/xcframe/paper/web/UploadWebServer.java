@@ -2,6 +2,7 @@ package dev.xcrafttm.xcframe.paper.web;
 
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
+import dev.xcrafttm.xcframe.common.protocol.packet.Hashes;
 import dev.xcrafttm.xcframe.paper.XCFramePlugin;
 import dev.xcrafttm.xcframe.paper.media.MediaInfo;
 import dev.xcrafttm.xcframe.paper.media.MediaLibrary;
@@ -49,14 +50,11 @@ public final class UploadWebServer implements AutoCloseable {
         this.library = library;
         this.favicon = readResource("web/favicon.png");
         this.server = HttpServer.create(new InetSocketAddress(bind, port), 16);
-        this.executor = Executors.newFixedThreadPool(2, r -> {
-            Thread thread = new Thread(r, "XCFrame-Web");
-            thread.setDaemon(true);
-            return thread;
-        });
+        this.executor = Executors.newVirtualThreadPerTaskExecutor();
         server.setExecutor(executor);
         server.createContext("/favicon.png", this::favicon);
         server.createContext("/upload/", this::upload);
+        server.createContext("/media/", this::media);
         server.createContext("/", exchange -> respond(exchange, 404, "text/plain", "Not found".getBytes()));
         server.start();
     }
@@ -84,8 +82,58 @@ public final class UploadWebServer implements AutoCloseable {
         respond(exchange, 200, "image/png", favicon);
     }
 
+    /** Optional direct HTTP media serving for modded clients (immutable content-addressed by SHA-256). */
+    private void media(HttpExchange exchange) throws IOException {
+        if (!plugin.config().webServeMedia()) {
+            respond(exchange, 404, "text/plain", "Not found".getBytes());
+            return;
+        }
+        String method = exchange.getRequestMethod();
+        if (!method.equals("GET") && !method.equals("HEAD")) {
+            respond(exchange, 405, "text/plain", "Method not allowed".getBytes());
+            return;
+        }
+        String path = exchange.getRequestURI().getPath();
+        String hash = path.startsWith("/media/") ? path.substring("/media/".length()) : "";
+        if (!Hashes.isValid(hash)) {
+            respond(exchange, 404, "text/plain", "Not found".getBytes());
+            return;
+        }
+        MediaInfo info = library.byHash(hash);
+        if (info == null) {
+            respond(exchange, 404, "text/plain", "Not found".getBytes());
+            return;
+        }
+        byte[] data;
+        try {
+            data = library.read(info);
+        } catch (IOException e) {
+            respond(exchange, 404, "text/plain", "Not found".getBytes());
+            return;
+        }
+        String contentType = switch (info.type()) {
+            case PNG -> "image/png";
+            case JPEG -> "image/jpeg";
+            case GIF -> "image/gif";
+        };
+        exchange.getResponseHeaders().set("Content-Type", contentType);
+        exchange.getResponseHeaders().set("X-Content-Type-Options", "nosniff");
+        exchange.getResponseHeaders().set("Referrer-Policy", "no-referrer");
+        exchange.getResponseHeaders().set("Cache-Control", "public, max-age=31536000, immutable");
+        if (method.equals("HEAD")) {
+            exchange.sendResponseHeaders(200, -1);
+            exchange.close();
+            return;
+        }
+        exchange.sendResponseHeaders(200, data.length);
+        try (OutputStream out = exchange.getResponseBody()) {
+            out.write(data);
+        }
+    }
+
     private void upload(HttpExchange exchange) throws IOException {
-        String token = exchange.getRequestURI().getPath().substring("/upload/".length());
+        String path = exchange.getRequestURI().getPath();
+        String token = path.startsWith("/upload/") ? path.substring("/upload/".length()) : "";
         Token entry = tokens.get(token);
         boolean valid = entry != null && entry.expires() >= System.currentTimeMillis();
         String method = exchange.getRequestMethod();
@@ -103,8 +151,15 @@ public final class UploadWebServer implements AutoCloseable {
             json(exchange, 410, false, plugin.messages().plain("web.expired-title"), "");
             return;
         }
-        String fileName = exchange.getRequestHeaders().getFirst("X-File-Name");
-        fileName = fileName == null ? "upload" : URLDecoder.decode(fileName, StandardCharsets.UTF_8);
+        String rawName = exchange.getRequestHeaders().getFirst("X-File-Name");
+        String fileName = "upload";
+        if (rawName != null) {
+            try {
+                fileName = URLDecoder.decode(rawName, StandardCharsets.UTF_8);
+            } catch (IllegalArgumentException ignored) {
+                // Malformed percent-encoding; keep the default name.
+            }
+        }
         byte[] data;
         try {
             data = readLimited(exchange.getRequestBody(), entry.maxBytes());
@@ -188,7 +243,9 @@ public final class UploadWebServer implements AutoCloseable {
         exchange.getResponseHeaders().set("Cache-Control", "no-store");
         exchange.sendResponseHeaders(status, body.length == 0 ? -1 : body.length);
         try (OutputStream out = exchange.getResponseBody()) {
-            out.write(body);
+            if (body.length > 0) {
+                out.write(body);
+            }
         }
     }
 

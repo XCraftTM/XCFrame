@@ -17,11 +17,11 @@ public final class ChunkAssembler {
      * @param maxSize hard cap; a larger announced size is rejected right away
      */
     public ChunkAssembler(String expectedHash, int totalChunks, long expectedSize, long maxSize) {
-        if (totalChunks <= 0 || totalChunks > 1_000_000) {
-            throw new IllegalArgumentException("Bad chunk count " + totalChunks);
-        }
         if (expectedSize <= 0 || expectedSize > maxSize) {
             throw new IllegalArgumentException("Bad size " + expectedSize + " (max " + maxSize + ")");
+        }
+        if (totalChunks <= 0 || totalChunks > 1_000_000 || totalChunks > expectedSize) {
+            throw new IllegalArgumentException("Bad chunk count " + totalChunks);
         }
         this.expectedHash = expectedHash;
         this.expectedSize = expectedSize;
@@ -40,6 +40,9 @@ public final class ChunkAssembler {
     public boolean accept(int index, byte[] data) {
         if (index < 0 || index >= chunks.length) {
             throw new IllegalArgumentException("Chunk index " + index + " out of range");
+        }
+        if (data.length == 0) {
+            throw new IllegalArgumentException("Empty chunk");
         }
         if (chunks[index] == null) {
             receivedBytes += data.length;

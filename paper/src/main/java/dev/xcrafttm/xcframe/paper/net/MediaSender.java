@@ -19,6 +19,9 @@ import org.bukkit.plugin.Plugin;
  */
 public final class MediaSender {
 
+    /** Caps concurrent queued media reads per player so a client cannot fill server memory with requests. */
+    private static final int MAX_IN_FLIGHT = 16;
+
     /** One file being sent to one player. */
     static final class Transfer {
         final String hash;
@@ -50,7 +53,8 @@ public final class MediaSender {
 
     public void request(Player player, String hash) {
         Session session = sessions.get(player);
-        if (session == null || !session.modded() || !session.mediaInFlight.add(hash)) {
+        if (session == null || !session.modded() || session.mediaInFlight.size() >= MAX_IN_FLIGHT
+                || !session.mediaInFlight.add(hash)) {
             return;
         }
         MediaInfo info = library.byHash(hash);

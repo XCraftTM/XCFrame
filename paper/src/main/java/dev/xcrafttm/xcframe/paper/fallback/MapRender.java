@@ -10,9 +10,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Turns a frame into 128×128 map tiles, one per wall block it covers. Each map pixel is sampled straight from the
- * frame geometry, so rotation, offsets, fractional sizes and fit modes all work. The whole canvas is dithered at once
- * so tile edges do not show seams.
+ * Turns a frame into 128×128 map tiles, one per wall block it covers. Each map pixel integrates the exact source
+ * image area it covers (premultiplied-alpha box filter when downscaling, clean sub-pixel blending when upscaling)
+ * so high-resolution images and fine text stay as legible as vanilla's 128 px/block map limit allows. The whole
+ * canvas is dithered at once so tile edges do not show seams.
  *
  * <p>Vanilla draws a map in an item frame (item rotation 0) with its columns along the facing's base "right" vector
  * and its rows along base "down", for walls, floors and ceilings alike (worked out from ItemFrameRenderer in 26.3).
@@ -94,10 +95,20 @@ public final class MapRender {
                 .subtract(right.scale(0.5)).subtract(up.scale(0.5));
         FitLayout layout = FitLayout.of(s.fit(), s.width(), s.height(), media.width(), media.height());
 
-        // Per canvas pixel: index into the source image, or -1 (transparent). Same for every animation frame.
-        int[] source = new int[canvasW * canvasH];
+        int mediaW = media.width();
+        int mediaH = media.height();
+        double scaleX = (layout.texU1() - layout.texU0()) / Math.max(1e-9, layout.quadU1() - layout.quadU0());
+        double scaleY = (layout.texV1() - layout.texV0()) / Math.max(1e-9, layout.quadV1() - layout.quadV0());
+        // Half-footprint of one map pixel in source image pixel coordinates.
+        double rx = 0.5 * (scaleX * mediaW) / (SIZE * s.width());
+        double ry = 0.5 * (scaleY * mediaH) / (SIZE * s.height());
+
+        // Precompute source coordinates for every canvas pixel (NaN = outside image / transparent).
+        double[] srcX = new double[canvasW * canvasH];
+        double[] srcY = new double[canvasW * canvasH];
         for (int cy = 0; cy < canvasH; cy++) {
             double gv = gyMax + 1 - (cy + 0.5) / SIZE;
+            int rowBase = cy * canvasW;
             for (int cx = 0; cx < canvasW; cx++) {
                 double gu = gxMin + (cx + 0.5) / SIZE;
                 Vec3 p = faceCorner.add(right.scale(gu)).add(up.scale(gv)).subtract(frameOrigin);
@@ -105,11 +116,10 @@ public final class MapRender {
                 double v = p.dot(frame.up()) / s.height();
                 double[] tex = layout.texCoord(u, v);
                 if (tex == null || u < 0 || u > 1 || v < 0 || v > 1) {
-                    source[cy * canvasW + cx] = -1;
+                    srcX[rowBase + cx] = Double.NaN;
                 } else {
-                    int ix = Math.min(media.width() - 1, (int) (tex[0] * media.width()));
-                    int iy = Math.min(media.height() - 1, (int) (tex[1] * media.height()));
-                    source[cy * canvasW + cx] = iy * media.width() + ix;
+                    srcX[rowBase + cx] = tex[0] * mediaW;
+                    srcY[rowBase + cx] = tex[1] * mediaH;
                 }
             }
         }
@@ -131,8 +141,15 @@ public final class MapRender {
         for (int f = 0; f < picked.length; f++) {
             int[] pixels = media.frames().get(picked[f]);
             for (int i = 0; i < canvas.length; i++) {
-                int src = source[i];
-                canvas[i] = src < 0 ? 0 : pixels[src];
+                double sx = srcX[i];
+                if (Double.isNaN(sx)) {
+                    canvas[i] = 0;
+                } else {
+                    double sy = srcY[i];
+                    canvas[i] = sampleArea(pixels, mediaW, mediaH,
+                            Math.max(0.0, sx - rx), Math.max(0.0, sy - ry),
+                            Math.min(mediaW, sx + rx), Math.min(mediaH, sy + ry));
+                }
             }
             byte[] mapped = MapPalette.convert(canvas, canvasW, canvasH, dither);
             for (int t = 0; t < blocks.size(); t++) {
@@ -151,5 +168,55 @@ public final class MapRender {
             tiles.add(new Tile(b.x(), b.y(), b.z(), colors[t]));
         }
         return new Result(tiles, delays);
+    }
+
+    /**
+     * Exact area-weighted box average over {@code [x0, x1] × [y0, y1]} in source pixel coordinates, using
+     * premultiplied alpha so transparent borders never bleed dark.
+     */
+    private static int sampleArea(int[] pixels, int w, int h, double x0, double y0, double x1, double y1) {
+        if (x1 <= x0 || y1 <= y0) {
+            int ix = Math.clamp((int) x0, 0, w - 1);
+            int iy = Math.clamp((int) y0, 0, h - 1);
+            return pixels[iy * w + ix];
+        }
+        int ix0 = Math.clamp((int) Math.floor(x0), 0, w - 1);
+        int iy0 = Math.clamp((int) Math.floor(y0), 0, h - 1);
+        int ix1 = Math.clamp((int) Math.ceil(x1) - 1, ix0, w - 1);
+        int iy1 = Math.clamp((int) Math.ceil(y1) - 1, iy0, h - 1);
+        if (ix0 == ix1 && iy0 == iy1) {
+            return pixels[iy0 * w + ix0];
+        }
+        double totalArea = 0;
+        double sumA = 0;
+        double sumR = 0;
+        double sumG = 0;
+        double sumB = 0;
+        for (int iy = iy0; iy <= iy1; iy++) {
+            double wy = Math.min(iy + 1.0, y1) - Math.max(iy, y0);
+            int row = iy * w;
+            for (int ix = ix0; ix <= ix1; ix++) {
+                double wx = Math.min(ix + 1.0, x1) - Math.max(ix, x0);
+                double area = wx * wy;
+                int p = pixels[row + ix];
+                int a = p >>> 24;
+                totalArea += area;
+                if (a > 0) {
+                    double wa = area * a;
+                    sumA += wa;
+                    sumR += wa * ((p >> 16) & 0xFF);
+                    sumG += wa * ((p >> 8) & 0xFF);
+                    sumB += wa * (p & 0xFF);
+                }
+            }
+        }
+        if (totalArea <= 0 || sumA <= 0) {
+            return 0;
+        }
+        int a = Math.clamp((int) Math.round(sumA / totalArea), 0, 255);
+        int r = Math.clamp((int) Math.round(sumR / sumA), 0, 255);
+        int g = Math.clamp((int) Math.round(sumG / sumA), 0, 255);
+        int b = Math.clamp((int) Math.round(sumB / sumA), 0, 255);
+        return (a << 24) | (r << 16) | (g << 8) | b;
     }
 }

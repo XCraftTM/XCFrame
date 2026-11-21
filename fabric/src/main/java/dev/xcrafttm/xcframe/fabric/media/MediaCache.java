@@ -4,6 +4,7 @@ import dev.xcrafttm.xcframe.common.media.Sha256;
 import dev.xcrafttm.xcframe.common.protocol.packet.Hashes;
 import dev.xcrafttm.xcframe.fabric.XCFrameClient;
 import java.io.IOException;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -68,17 +69,27 @@ public final class MediaCache {
     public void write(String hash, byte[] data) throws IOException {
         Path target = file(hash);
         Path temp = dir.resolve(hash + ".part");
-        Files.write(temp, data);
-        Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        try {
+            Files.write(temp, data);
+            try {
+                Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            } catch (AtomicMoveNotSupportedException e) {
+                Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING);
+            }
+        } finally {
+            Files.deleteIfExists(temp);
+        }
         io.execute(this::cleanup);
     }
 
     /** Deletes the least recently used files until the cache fits its limit. */
-    public void cleanup() {
+    public synchronized void cleanup() {
         long limit = limitMb.getAsInt() * 1024L * 1024L;
         List<Path> files = new ArrayList<>();
         try (Stream<Path> stream = Files.list(dir)) {
-            stream.filter(Files::isRegularFile).forEach(files::add);
+            stream.filter(Files::isRegularFile)
+                    .filter(p -> !p.getFileName().toString().endsWith(".part"))
+                    .forEach(files::add);
         } catch (IOException e) {
             return;
         }

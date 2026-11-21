@@ -29,6 +29,7 @@ public record FrameData(
         float offsetU,
         float offsetV,
         String mediaHash,
+        String mediaName,
         MediaType mediaType,
         int mediaWidth,
         int mediaHeight,
@@ -45,6 +46,6 @@ public record FrameData(
 
     public FrameData withEditable(boolean value) {
         return new FrameData(id, world, x, y, z, facing, rotation, width, height, offsetU, offsetV, mediaHash,
-                mediaType, mediaWidth, mediaHeight, animStart, fitMode, fullBright, value);
+                mediaName, mediaType, mediaWidth, mediaHeight, animStart, fitMode, fullBright, value);
     }
 }

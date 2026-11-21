@@ -38,7 +38,7 @@ class PacketsTest {
 
     static FrameData frame() {
         return new FrameData(ID, "minecraft:overworld", 10, 64, -20, Facing.NORTH, 1, 8f, 4.5f, 0.5f, -1f, HASH,
-                MediaType.GIF, 1920, 1080, 1_700_000_000_000L, FitMode.FILL, true, false);
+                "cat", MediaType.GIF, 1920, 1080, 1_700_000_000_000L, FitMode.FILL, true, false);
     }
 
     @SuppressWarnings("unchecked")
@@ -51,7 +51,7 @@ class PacketsTest {
     void everyPacketRoundTrips() {
         List<Packet> packets = List.of(
                 new HelloPacket("1.0.0", 16384),
-                new WelcomePacket(123456789L, 2048, 65536, 24576, true, 10_000_000L),
+                new WelcomePacket(123456789L, 2048, 65536, 24576, true, 10_000_000L, "https://img.example.com/media/"),
                 new FrameSyncPacket("minecraft:the_nether", List.of(frame(), frame().withEditable(true))),
                 new FrameAddPacket(frame()),
                 new FrameUpdatePacket(frame()),

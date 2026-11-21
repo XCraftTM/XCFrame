@@ -19,6 +19,7 @@ import dev.xcrafttm.xcframe.paper.media.MediaInfo;
 import dev.xcrafttm.xcframe.paper.media.MediaLibrary;
 import dev.xcrafttm.xcframe.paper.sync.ViewTracker;
 import dev.xcrafttm.xcframe.paper.text.Messages;
+import dev.xcrafttm.xcframe.paper.ui.FrameEditDialog;
 import dev.xcrafttm.xcframe.paper.wand.Wand;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
@@ -49,14 +50,16 @@ public final class XCFrameCommand {
     private final FrameManager frames;
     private final MediaLibrary library;
     private final Wand wand;
+    private final FrameEditDialog editDialog;
 
     public XCFrameCommand(XCFramePlugin plugin, FrameService service, FrameManager frames, MediaLibrary library,
-                          Wand wand) {
+                          Wand wand, FrameEditDialog editDialog) {
         this.plugin = plugin;
         this.service = service;
         this.frames = frames;
         this.library = library;
         this.wand = wand;
+        this.editDialog = editDialog;
     }
 
     private Messages msg() {
@@ -76,9 +79,15 @@ public final class XCFrameCommand {
                 .then(Commands.literal("wand")
                         .requires(s -> s.getSender().hasPermission(Permissions.PLACE))
                         .executes(player((p, ctx) -> {
-                            p.getInventory().addItem(wand.create());
+                            var leftover = p.getInventory().addItem(wand.create());
+                            leftover.values().forEach(item -> p.getWorld().dropItemNaturally(p.getLocation(), item));
                             msg().send(p, "wand.given");
-                        })))
+                        }))
+                        .then(Commands.literal("clear")
+                                .executes(player((p, ctx) -> {
+                                    wand.clear(p);
+                                    msg().send(p, "wand.cleared");
+                                }))))
                 .then(Commands.literal("remove")
                         .executes(player((p, ctx) -> remove(p)))
                         .then(Commands.literal("radius")
@@ -87,6 +96,12 @@ public final class XCFrameCommand {
                                         .executes(player((p, ctx) ->
                                                 removeRadius(p, IntegerArgumentType.getInteger(ctx, "blocks")))))))
                 .then(Commands.literal("info").executes(player((p, ctx) -> info(p))))
+                .then(Commands.literal("edit").executes(player((p, ctx) -> {
+                    Frame frame = looked(p);
+                    if (frame != null) {
+                        editDialog.open(p, frame);
+                    }
+                })))
                 .then(Commands.literal("list")
                         .executes(ctx -> list(ctx.getSource().getSender(), null))
                         .then(Commands.argument("player", StringArgumentType.word())
@@ -416,7 +431,7 @@ public final class XCFrameCommand {
         int i = 1;
         for (Frame f : owned) {
             MediaInfo media = library.byHash(f.mediaHash());
-            String tp = "/tp @s " + f.x() + " " + (f.y() + 1) + " " + f.z();
+            String tp = "/execute in " + f.world() + " run tp @s " + f.x() + " " + (f.y() + 1) + " " + f.z();
             Component line = msg().component("list.entry",
                     Messages.arg("index", i++),
                     Messages.arg("name", media == null ? "?" : media.name()),

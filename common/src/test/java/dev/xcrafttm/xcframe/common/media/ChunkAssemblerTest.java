@@ -54,7 +54,9 @@ class ChunkAssemblerTest {
     @Test
     void limitsAreEnforced() {
         assertThrows(IllegalArgumentException.class, () -> new ChunkAssembler("0".repeat(64), 1, 101, 100));
+        assertThrows(IllegalArgumentException.class, () -> new ChunkAssembler("0".repeat(64), 100, 10, 100));
         ChunkAssembler assembler = new ChunkAssembler("0".repeat(64), 2, 4, 100);
+        assertThrows(IllegalArgumentException.class, () -> assembler.accept(0, new byte[0]));
         assertThrows(IllegalArgumentException.class, () -> assembler.accept(0, new byte[5]));
         assertThrows(IllegalArgumentException.class, () -> assembler.accept(2, new byte[1]));
     }

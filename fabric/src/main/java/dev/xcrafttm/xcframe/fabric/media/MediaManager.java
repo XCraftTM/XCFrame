@@ -4,12 +4,22 @@ import com.mojang.blaze3d.platform.NativeImage;
 import dev.xcrafttm.xcframe.common.media.ChunkAssembler;
 import dev.xcrafttm.xcframe.common.media.DecodedMedia;
 import dev.xcrafttm.xcframe.common.media.MediaDecoder;
+import dev.xcrafttm.xcframe.common.media.Sha256;
 import dev.xcrafttm.xcframe.common.protocol.packet.MediaChunkPacket;
 import dev.xcrafttm.xcframe.common.protocol.packet.MediaRequestPacket;
+import dev.xcrafttm.xcframe.common.protocol.packet.WelcomePacket;
 import dev.xcrafttm.xcframe.fabric.ClientConfig;
 import dev.xcrafttm.xcframe.fabric.XCFrameClient;
 import dev.xcrafttm.xcframe.fabric.net.ClientNetwork;
+import dev.xcrafttm.xcframe.fabric.state.ServerInfo;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
@@ -31,6 +41,8 @@ public final class MediaManager {
 
     /** Unload media nobody looked at for this long. */
     private static final long IDLE_UNLOAD_MS = 5 * 60_000;
+    /** Fail a stalled download if no chunk arrives for this long. */
+    private static final long DOWNLOAD_TIMEOUT_MS = 30_000;
     /** Retry failed media after this long. */
     private static final long RETRY_MS = 60_000;
     /** GPU upload budget per client tick. */
@@ -43,6 +55,7 @@ public final class MediaManager {
         final String hash;
         State state = State.LOADING;
         long lastUsed;
+        long lastProgressAt;
         long failedAt;
         @Nullable ChunkAssembler assembler;
         final Deque<List<NativeImage>> pending = new ArrayDeque<>();
@@ -53,8 +66,8 @@ public final class MediaManager {
         int frameCount;
         boolean translucent;
         long bytes;
-        int receivedChunks;
-        int totalChunks;
+        volatile int receivedChunks;
+        volatile int totalChunks;
 
         Media(String hash) {
             this.hash = hash;
@@ -94,15 +107,23 @@ public final class MediaManager {
     private final Map<String, Media> media = new HashMap<>();
     private final ClientNetwork network;
     private final MediaCache cache;
+    private final ServerInfo server;
     private final ClientConfig config;
     private final ExecutorService workers;
+    private final HttpClient http;
     private long usedBytes;
 
-    public MediaManager(ClientNetwork network, MediaCache cache, ClientConfig config, ExecutorService workers) {
+    public MediaManager(ClientNetwork network, MediaCache cache, ServerInfo server, ClientConfig config,
+                        ExecutorService workers) {
         this.network = network;
         this.cache = cache;
+        this.server = server;
         this.config = config;
         this.workers = workers;
+        this.http = HttpClient.newBuilder()
+                .connectTimeout(Duration.ofSeconds(10))
+                .followRedirects(HttpClient.Redirect.NORMAL)
+                .build();
     }
 
     /** Returns the media, starting to load it if needed. Call every frame it is visible. */
@@ -123,6 +144,8 @@ public final class MediaManager {
     }
 
     private void load(Media m) {
+        WelcomePacket welcome = server.welcome();
+        String baseUrl = welcome == null ? "" : welcome.mediaBaseUrl();
         workers.execute(() -> {
             byte[] data = null;
             if (cache.has(m.hash)) {
@@ -132,10 +155,23 @@ public final class MediaManager {
                     XCFrameClient.LOGGER.warn("{}", e.getMessage());
                 }
             }
+            if (data == null && !baseUrl.isEmpty()) {
+                data = tryHttpFetch(m, baseUrl);
+                if (data != null) {
+                    try {
+                        cache.write(m.hash, data);
+                    } catch (IOException e) {
+                        XCFrameClient.LOGGER.warn("Could not cache {}: {}", m.hash, e.getMessage());
+                    }
+                }
+            }
             if (data == null) {
                 Minecraft.getInstance().execute(() -> {
                     if (media.get(m.hash) == m) {
                         m.state = State.DOWNLOADING;
+                        m.receivedChunks = 0;
+                        m.totalChunks = 0;
+                        m.lastProgressAt = System.currentTimeMillis();
                         network.send(new MediaRequestPacket(m.hash));
                     }
                 });
@@ -143,6 +179,68 @@ public final class MediaManager {
             }
             decode(m, data);
         });
+    }
+
+    private long maxDownloadBytes() {
+        return (long) config.maxTextureSize * config.maxTextureSize * 4L * 4L + (256L << 20);
+    }
+
+    /** Optional direct HTTP fetch when the server advertises /media/; returns null to fall back to plugin chunks. */
+    private byte @Nullable [] tryHttpFetch(Media m, String baseUrl) {
+        try {
+            URI uri = URI.create(baseUrl + m.hash);
+            String scheme = uri.getScheme();
+            if (!"http".equalsIgnoreCase(scheme) && !"https".equalsIgnoreCase(scheme)) {
+                return null;
+            }
+            HttpRequest request = HttpRequest.newBuilder(uri)
+                    .timeout(Duration.ofSeconds(20))
+                    .GET()
+                    .build();
+            HttpResponse<InputStream> response = http.send(request, HttpResponse.BodyHandlers.ofInputStream());
+            if (response.statusCode() != 200) {
+                response.body().close();
+                return null;
+            }
+            long max = maxDownloadBytes();
+            long announced = response.headers().firstValueAsLong("Content-Length").orElse(-1);
+            if (announced > max) {
+                response.body().close();
+                return null;
+            }
+            if (announced > 0) {
+                m.totalChunks = (int) Math.min(Integer.MAX_VALUE, announced);
+            }
+            ByteArrayOutputStream out = new ByteArrayOutputStream(announced > 0 && announced <= 4_000_000 ? (int) announced : 65536);
+            try (InputStream in = response.body()) {
+                byte[] buf = new byte[65536];
+                long total = 0;
+                int read;
+                while ((read = in.read(buf)) != -1) {
+                    total += read;
+                    if (total > max) {
+                        return null;
+                    }
+                    out.write(buf, 0, read);
+                    if (announced > 0) {
+                        m.receivedChunks = (int) Math.min(Integer.MAX_VALUE, total);
+                    }
+                }
+            }
+            byte[] data = out.toByteArray();
+            if (!Sha256.hex(data).equals(m.hash)) {
+                XCFrameClient.LOGGER.warn("HTTP media hash mismatch for {}, falling back to plugin channel", m.hash);
+                return null;
+            }
+            return data;
+        } catch (Exception e) {
+            if (e instanceof InterruptedException) {
+                Thread.currentThread().interrupt();
+            }
+            XCFrameClient.LOGGER.debug("HTTP media fetch for {} failed ({}), falling back to plugin channel",
+                    m.hash, e.getMessage());
+            return null;
+        }
     }
 
     /** Called on the render thread for every {@code media_chunk}. */
@@ -157,12 +255,12 @@ public final class MediaManager {
         }
         try {
             if (m.assembler == null) {
-                long max = (long) config.maxTextureSize * config.maxTextureSize * 4L * 4L + (256L << 20);
-                m.assembler = new ChunkAssembler(packet.hash(), packet.total(), packet.totalSize(), max);
+                m.assembler = new ChunkAssembler(packet.hash(), packet.total(), packet.totalSize(), maxDownloadBytes());
                 m.totalChunks = packet.total();
             }
             boolean done = m.assembler.accept(packet.index(), packet.data());
             m.receivedChunks = m.assembler.receivedChunks();
+            m.lastProgressAt = System.currentTimeMillis();
             if (!done) {
                 return;
             }
@@ -243,13 +341,19 @@ public final class MediaManager {
             while (m.state == State.UPLOADING && !m.pending.isEmpty() && budget > 0) {
                 List<NativeImage> mips = m.pending.pollFirst();
                 Identifier id = Identifier.fromNamespaceAndPath("xcframe", "media/" + m.hash + "/" + m.frames.size());
-                MediaTexture texture = new MediaTexture("XCFrame " + m.hash.substring(0, 8) + "#" + m.frames.size(),
-                        mips);
-                textures.register(id, texture);
-                m.frames.add(id);
-                m.bytes += texture.bytes();
-                usedBytes += texture.bytes();
-                budget -= texture.bytes();
+                try {
+                    MediaTexture texture = new MediaTexture("XCFrame " + m.hash.substring(0, 8) + "#" + m.frames.size(),
+                            mips);
+                    textures.register(id, texture);
+                    m.frames.add(id);
+                    m.bytes += texture.bytes();
+                    usedBytes += texture.bytes();
+                    budget -= texture.bytes();
+                } catch (RuntimeException e) {
+                    release(m);
+                    fail(m, "GPU upload failed for " + m.hash + ": " + e.getMessage());
+                    break;
+                }
             }
             if (m.state == State.UPLOADING && m.pending.isEmpty()) {
                 m.state = State.READY;
@@ -264,6 +368,9 @@ public final class MediaManager {
         Iterator<Media> it = media.values().iterator();
         while (it.hasNext()) {
             Media m = it.next();
+            if (m.state == State.DOWNLOADING && now - m.lastProgressAt > DOWNLOAD_TIMEOUT_MS) {
+                fail(m, "Download of " + m.hash + " timed out");
+            }
             if (m.state != State.DOWNLOADING && now - m.lastUsed > IDLE_UNLOAD_MS) {
                 release(m);
                 it.remove();

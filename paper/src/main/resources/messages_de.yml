@@ -8,10 +8,10 @@ help: |-
     <#ffd27a>/xcf wand</#ffd27a> <#b8a8ff>· Rechteck auswählen, dann</#b8a8ff> <#ffd27a>/xcf place</#ffd27a>
     <#ffd27a>/xcf library</#ffd27a> <#b8a8ff>· alle Bilder, zum Platzieren anklicken</#b8a8ff>
     <#ffd27a>/xcf upload</#ffd27a> <#b8a8ff>· eigene Datei im Browser hochladen</#b8a8ff>
-    <#ffd27a>/xcf info</#ffd27a><#b8a8ff>,</#b8a8ff> <#ffd27a>remove</#ffd27a><#b8a8ff>,</#b8a8ff> <#ffd27a>resize</#ffd27a> <white>BxH</white><#b8a8ff>,</#b8a8ff> <#ffd27a>move</#ffd27a> <white><richtung> [blöcke]</white>
+    <#ffd27a>/xcf info</#ffd27a><#b8a8ff>,</#b8a8ff> <#ffd27a>edit</#ffd27a><#b8a8ff>,</#b8a8ff> <#ffd27a>remove</#ffd27a><#b8a8ff>,</#b8a8ff> <#ffd27a>resize</#ffd27a> <white>BxH</white><#b8a8ff>,</#b8a8ff> <#ffd27a>move</#ffd27a> <white><richtung> [blöcke]</white>
     <#ffd27a>/xcf rotate</#ffd27a><#b8a8ff>,</#b8a8ff> <#ffd27a>fit</#ffd27a> <white><stretch|fit|fill></white><#b8a8ff>,</#b8a8ff> <#ffd27a>light</#ffd27a> <white><world|bright></white><#b8a8ff>,</#b8a8ff> <#ffd27a>set</#ffd27a> <white><name|url></white>
     <#ffd27a>/xcf list</#ffd27a> <#b8a8ff>· deine Rahmen</#b8a8ff>
-    <#b8a8ff>Mit der XCFrame-Mod: Rechtsklick auf ein Bild öffnet den Editor.</#b8a8ff>
+    <#b8a8ff>Shift + Rechtsklick auf ein Bild öffnet den Editor.</#b8a8ff>
 
 no-permission: "<prefix> <#ff7a7a>Das darfst du nicht.</#ff7a7a>"
 players-only: "<prefix> <#ff7a7a>Nur Spieler können das benutzen.</#ff7a7a>"
@@ -30,6 +30,7 @@ wand.corner2: "<prefix> <#7af0ff>Ecke 2</#7af0ff> <white><x> <y> <z></white>"
 wand.ready: "<prefix> <#7dffb0>Auswahl fertig:</#7dffb0> <white><size> Blöcke</white> <#b8a8ff>· jetzt</#b8a8ff> <#ffd27a>/xcf place <name|url></#ffd27a>"
 wand.not-plane: "<prefix> <#ff7a7a>Beide Ecken müssen auf derselben flachen Wandseite liegen.</#ff7a7a>"
 wand.incomplete: "<prefix> <#ff7a7a>Deine Auswahl ist unvollständig oder nicht auf einer Wand. Setze beide Ecken neu.</#ff7a7a>"
+wand.cleared: "<prefix> <#7af0ff>Auswahl zurückgesetzt.</#7af0ff>"
 
 place.no-target: "<prefix> <#ff7a7a>Schau zuerst auf eine Wand, einen Boden oder eine Decke.</#ff7a7a>"
 place.loading: "<prefix> <#7af0ff>Bild wird geladen ...</#7af0ff>"
@@ -97,3 +98,22 @@ web.sending: "Wird hochgeladen ..."
 web.error: "Da ist etwas schiefgelaufen. Bitte nochmal versuchen."
 web.expired-title: "Dieser Link ist abgelaufen"
 web.expired: "Upload-Links gehen nur einmal und nur ein paar Minuten. Gib /xcf upload im Spiel ein für einen neuen."
+
+dialog.edit.title: "<gradient:#2ee6d6:#7af0ff><b>Rahmen Bearbeiten</b></gradient>"
+dialog.field.media: "<#b8a8ff>Bild (Name, Hash oder Link)</#b8a8ff>"
+dialog.field.width: "<#b8a8ff>Breite (Blöcke)</#b8a8ff>"
+dialog.field.height: "<#b8a8ff>Höhe (Blöcke)</#b8a8ff>"
+dialog.field.offset-u: "<#b8a8ff>Versatz Horizontal (Blöcke)</#b8a8ff>"
+dialog.field.offset-v: "<#b8a8ff>Versatz Vertikal (Blöcke)</#b8a8ff>"
+dialog.field.rotation: "<#b8a8ff>Drehung</#b8a8ff>"
+dialog.field.fit: "<#b8a8ff>Modus</#b8a8ff>"
+dialog.field.bright: "<#b8a8ff>Immer Voll Hell</#b8a8ff>"
+dialog.fit.fit: "<#b8a8ff>Einpassen</#b8a8ff>"
+dialog.fit.fill: "<#b8a8ff>Füllen</#b8a8ff>"
+dialog.fit.stretch: "<#b8a8ff>Strecken</#b8a8ff>"
+dialog.apply: "<#7dffb0>✔ Übernehmen</#7dffb0>"
+dialog.cancel: "<#c0d0d8>✖ Abbrechen</#c0d0d8>"
+dialog.delete.button: "<#ff7a7a>🗑 Löschen</#ff7a7a>"
+dialog.delete.title: "<#ff7a7a><b>🗑 Rahmen Löschen?</b></#ff7a7a>"
+dialog.delete.body: "Rahmen <white><name></white> von dieser Wand entfernen?"
+dialog.delete.confirm: "<#ff5555>⚠ Wirklich Löschen</#ff5555>"
