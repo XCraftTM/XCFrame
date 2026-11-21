@@ -1,6 +1,7 @@
 package dev.xcrafttm.xcframe.paper.ui;
 
 import dev.xcrafttm.xcframe.common.model.FitMode;
+import dev.xcrafttm.xcframe.common.model.TextureFilter;
 import dev.xcrafttm.xcframe.paper.XCFramePlugin;
 import dev.xcrafttm.xcframe.paper.frame.Frame;
 import dev.xcrafttm.xcframe.paper.frame.FrameManager;
@@ -188,6 +189,15 @@ public final class FrameEditDialog implements Listener {
                         .build(),
                 DialogInput.bool("full_bright", msg().component("dialog.field.bright"))
                         .initial(frame.fullBright())
+                        .build(),
+                DialogInput.singleOption("filter", msg().component("dialog.field.filter"), List.of(
+                        SingleOptionDialogInput.OptionEntry.create("AUTO", msg().component("dialog.filter.auto"),
+                                frame.filter() == TextureFilter.AUTO),
+                        SingleOptionDialogInput.OptionEntry.create("SHARP", msg().component("dialog.filter.sharp"),
+                                frame.filter() == TextureFilter.SHARP),
+                        SingleOptionDialogInput.OptionEntry.create("SMOOTH", msg().component("dialog.filter.smooth"),
+                                frame.filter() == TextureFilter.SMOOTH)))
+                        .width(160)
                         .build()
         );
 
@@ -322,8 +332,18 @@ public final class FrameEditDialog implements Listener {
         Boolean bright = view.getBoolean("full_bright");
         boolean fullBright = bright != null ? bright : current.fullBright();
 
+        TextureFilter filter = current.filter();
+        String filterText = view.getText("filter");
+        if (filterText != null) {
+            try {
+                filter = TextureFilter.parse(filterText.trim());
+            } catch (IllegalArgumentException ignored) {
+                // Keep current filter.
+            }
+        }
+
         FrameService.Edit edit = new FrameService.Edit(null, width, height, offsetU, offsetV, rotation, fit,
-                fullBright);
+                fullBright, filter);
         String mediaText = view.getText("media");
         String trimmed = mediaText == null ? "" : mediaText.trim();
         boolean unchanged = trimmed.isEmpty()

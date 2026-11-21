@@ -4,6 +4,7 @@ import dev.xcrafttm.xcframe.common.model.Facing;
 import dev.xcrafttm.xcframe.common.model.FitMode;
 import dev.xcrafttm.xcframe.common.model.FrameData;
 import dev.xcrafttm.xcframe.common.model.MediaType;
+import dev.xcrafttm.xcframe.common.model.TextureFilter;
 import dev.xcrafttm.xcframe.common.protocol.PacketReader;
 import dev.xcrafttm.xcframe.common.protocol.PacketWriter;
 import dev.xcrafttm.xcframe.common.protocol.ProtocolException;
@@ -32,6 +33,7 @@ public final class FrameCodec {
                 .writeLong(frame.animStart())
                 .writeByte(frame.fitMode().ordinal())
                 .writeBoolean(frame.fullBright())
+                .writeByte(frame.filter().ordinal())
                 .writeBoolean(frame.editable());
     }
 
@@ -51,6 +53,7 @@ public final class FrameCodec {
                 in.readLong(),
                 FitMode.byId(in.readByte()),
                 in.readBoolean(),
+                TextureFilter.byId(in.readByte()),
                 in.readBoolean());
         checkSize(frame.width());
         checkSize(frame.height());

@@ -9,6 +9,7 @@ import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
 import com.mojang.brigadier.tree.LiteralCommandNode;
 import dev.xcrafttm.xcframe.common.model.FitMode;
+import dev.xcrafttm.xcframe.common.model.TextureFilter;
 import dev.xcrafttm.xcframe.paper.XCFramePlugin;
 import dev.xcrafttm.xcframe.paper.config.Limits;
 import dev.xcrafttm.xcframe.paper.config.Permissions;
@@ -177,6 +178,24 @@ public final class XCFrameCommand {
                                         return;
                                     }
                                     editLooked(p, (f, e) -> e.withFullBright(mode.equals("bright")));
+                                }))))
+                .then(Commands.literal("filter")
+                        .then(Commands.argument("mode", StringArgumentType.word())
+                                .suggests((ctx, b) -> {
+                                    for (TextureFilter f : TextureFilter.values()) {
+                                        b.suggest(f.name().toLowerCase(Locale.ROOT));
+                                    }
+                                    return b.buildFuture();
+                                })
+                                .executes(player((p, ctx) -> {
+                                    TextureFilter filter;
+                                    try {
+                                        filter = TextureFilter.parse(StringArgumentType.getString(ctx, "mode"));
+                                    } catch (IllegalArgumentException e) {
+                                        msg().send(p, "filter.unknown");
+                                        return;
+                                    }
+                                    editLooked(p, (f, e) -> e.withFilter(filter));
                                 }))))
                 .then(Commands.literal("set")
                         .then(Commands.argument("media", StringArgumentType.greedyString())

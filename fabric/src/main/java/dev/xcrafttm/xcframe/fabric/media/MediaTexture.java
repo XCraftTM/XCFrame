@@ -23,8 +23,49 @@ import org.jspecify.annotations.Nullable;
 public final class MediaTexture extends AbstractTexture {
 
     private static @Nullable GpuSampler sharedMipSampler;
+    private static @Nullable GpuSampler sharedSharpMipSampler;
 
     private final long bytes;
+    private boolean mipmapped;
+
+    /** Like the smooth sampler, but magnifies with square pixels (pixel art, block textures). */
+    private static GpuSampler sharpSampler(GpuDevice device, boolean mipmapped) {
+        if (!mipmapped) {
+            return RenderSystem.getSamplerCache().getSampler(AddressMode.CLAMP_TO_EDGE, AddressMode.CLAMP_TO_EDGE,
+                    FilterMode.LINEAR, FilterMode.NEAREST, false);
+        }
+        if (sharedSharpMipSampler == null) {
+            int aniso = Math.clamp(device.getDeviceInfo().limits().maxAnisotropy(), 1, 16);
+            sharedSharpMipSampler = device.createSampler(AddressMode.CLAMP_TO_EDGE, AddressMode.CLAMP_TO_EDGE,
+                    FilterMode.LINEAR, FilterMode.NEAREST, aniso, OptionalDouble.empty());
+        }
+        return sharedSharpMipSampler;
+    }
+
+    /**
+     * The same GPU texture with sharp magnification, registered under a second id so each frame can choose. It owns
+     * nothing: closing it leaves the shared texture alone (the {@link MediaTexture} releases it).
+     */
+    public AbstractTexture sharpView() {
+        MediaTexture owner = this;
+        GpuSampler sharp = sharpSampler(RenderSystem.getDevice(), mipmapped);
+        return new AbstractTexture() {
+            @Override
+            public GpuTexture getTexture() {
+                return owner.getTexture();
+            }
+
+            @Override
+            public com.mojang.renderpearl.api.textures.GpuTextureView getTextureView() {
+                return owner.getTextureView();
+            }
+
+            @Override
+            public GpuSampler getSampler() {
+                return sharp;
+            }
+        };
+    }
 
     private static GpuSampler mipSampler(GpuDevice device) {
         if (sharedMipSampler == null) {
@@ -43,6 +84,7 @@ public final class MediaTexture extends AbstractTexture {
             this.texture = device.createTexture(label, GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING,
                     GpuFormat.RGBA8_UNORM, base.getWidth(), base.getHeight(), 1, mips.size());
             this.textureView = device.createTextureView(this.texture);
+            this.mipmapped = mips.size() > 1;
             this.sampler = mips.size() > 1
                     ? mipSampler(device)
                     : RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR, false);

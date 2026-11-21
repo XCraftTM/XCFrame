@@ -14,6 +14,7 @@ import java.util.UUID;
  * @param animStart    server epoch millis when the animation started (GIFs)
  * @param mediaWidth   pixel size of the processed media
  * @param fullBright   ignore world light
+ * @param filter       sharp or smooth pixels up close
  * @param editable     whether this viewer may open the editor for it
  */
 public record FrameData(
@@ -36,6 +37,7 @@ public record FrameData(
         long animStart,
         FitMode fitMode,
         boolean fullBright,
+        TextureFilter filter,
         boolean editable
 ) {
     public FrameData {
@@ -46,6 +48,6 @@ public record FrameData(
 
     public FrameData withEditable(boolean value) {
         return new FrameData(id, world, x, y, z, facing, rotation, width, height, offsetU, offsetV, mediaHash,
-                mediaName, mediaType, mediaWidth, mediaHeight, animStart, fitMode, fullBright, value);
+                mediaName, mediaType, mediaWidth, mediaHeight, animStart, fitMode, fullBright, filter, value);
     }
 }

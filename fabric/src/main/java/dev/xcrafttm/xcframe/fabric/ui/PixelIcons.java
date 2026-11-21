@@ -111,6 +111,19 @@ final class PixelIcons {
         g.fill(x + 6, y + 6, x + 9, y + 9, c);
     }
 
+    /** 14×14 checkerboard: the per-frame pixel (sharp/smooth) setting. */
+    static void pixels(GuiGraphicsExtractor g, int x, int y, int c) {
+        int dim = (c & 0x00FFFFFF) | 0x66000000;
+        g.outline(x + 1, y + 1, 12, 12, dim);
+        for (int row = 0; row < 3; row++) {
+            for (int col = 0; col < 3; col++) {
+                int px = x + 2 + col * 3 + (col > 0 ? 1 : 0);
+                int py = y + 2 + row * 3 + (row > 0 ? 1 : 0);
+                g.fill(px, py, px + 3, py + 3, ((row + col) & 1) == 0 ? c : dim);
+            }
+        }
+    }
+
     /** 10×10 mountain+sun picture icon for Library button. */
     static void gallery(GuiGraphicsExtractor g, int x, int y, int c) {
         g.outline(x, y + 1, 10, 8, c);

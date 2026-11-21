@@ -9,6 +9,7 @@ import dev.xcrafttm.xcframe.common.model.Facing;
 import dev.xcrafttm.xcframe.common.model.FitMode;
 import dev.xcrafttm.xcframe.common.model.FrameData;
 import dev.xcrafttm.xcframe.common.model.MediaType;
+import dev.xcrafttm.xcframe.common.model.TextureFilter;
 import dev.xcrafttm.xcframe.common.protocol.packet.EditResultPacket;
 import dev.xcrafttm.xcframe.common.protocol.packet.FrameAddPacket;
 import dev.xcrafttm.xcframe.common.protocol.packet.FrameEditPacket;
@@ -38,7 +39,8 @@ class PacketsTest {
 
     static FrameData frame() {
         return new FrameData(ID, "minecraft:overworld", 10, 64, -20, Facing.NORTH, 1, 8f, 4.5f, 0.5f, -1f, HASH,
-                "cat", MediaType.GIF, 1920, 1080, 1_700_000_000_000L, FitMode.FILL, true, false);
+                "cat", MediaType.GIF, 1920, 1080, 1_700_000_000_000L, FitMode.FILL, true,
+                TextureFilter.SHARP, false);
     }
 
     @SuppressWarnings("unchecked")
@@ -61,7 +63,8 @@ class PacketsTest {
                 new UploadEndPacket(7),
                 new UploadResultPacket(7, true, "Uploaded", HASH, "cat"),
                 new UploadResultPacket(8, false, "Too big", "", ""),
-                new FrameEditPacket(ID, false, "https://example.com/a.png", 3, 2, 0.5f, 1, 2, FitMode.FIT, true),
+                new FrameEditPacket(ID, false, "https://example.com/a.png", 3, 2, 0.5f, 1, 2, FitMode.FIT, true,
+                        TextureFilter.SMOOTH),
                 FrameEditPacket.delete(ID),
                 new EditResultPacket(ID, false, "No permission"),
                 new LibraryRequestPacket("cat"),

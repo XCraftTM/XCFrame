@@ -79,7 +79,7 @@ public final class ClientRequests implements Listener {
             return;
         }
         FrameService.Edit edit = new FrameService.Edit(null, packet.width(), packet.height(), packet.offsetU(),
-                packet.offsetV(), packet.rotation(), packet.fitMode(), packet.fullBright());
+                packet.offsetV(), packet.rotation(), packet.fitMode(), packet.fullBright(), packet.filter());
         if (packet.media().isBlank()) {
             apply(player, frame, edit);
             return;

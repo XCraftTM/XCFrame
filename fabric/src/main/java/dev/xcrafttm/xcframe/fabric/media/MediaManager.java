@@ -94,6 +94,21 @@ public final class MediaManager {
             return frames.get(Math.min(index, frames.size() - 1));
         }
 
+        /** Same as {@link #frame(int)}, optionally the variant with sharp (pixelated) magnification. */
+        public Identifier frame(int index, boolean sharp) {
+            Identifier id = frame(index);
+            return sharp ? sharpId(id) : id;
+        }
+
+        /** Pixel size of the decoded media (0 until decoded). */
+        public int width() {
+            return width;
+        }
+
+        public int height() {
+            return height;
+        }
+
         public int frameCount() {
             return frameCount;
         }
@@ -333,6 +348,11 @@ public final class MediaManager {
         m.pending.clear();
     }
 
+    /** Id of the sharp-pixel view of a frame texture. */
+    static Identifier sharpId(Identifier id) {
+        return Identifier.fromNamespaceAndPath(id.getNamespace(), id.getPath() + "_sharp");
+    }
+
     /** Render thread, once per client tick: GPU uploads within budget, then unloading. */
     public void tick() {
         long budget = UPLOAD_BYTES_PER_TICK;
@@ -345,6 +365,7 @@ public final class MediaManager {
                     MediaTexture texture = new MediaTexture("XCFrame " + m.hash.substring(0, 8) + "#" + m.frames.size(),
                             mips);
                     textures.register(id, texture);
+                    textures.register(sharpId(id), texture.sharpView());
                     m.frames.add(id);
                     m.bytes += texture.bytes();
                     usedBytes += texture.bytes();
@@ -396,6 +417,7 @@ public final class MediaManager {
     private void release(Media m) {
         var textures = Minecraft.getInstance().getTextureManager();
         for (Identifier id : m.frames) {
+            textures.release(sharpId(id));
             textures.release(id);
         }
         usedBytes -= m.bytes;

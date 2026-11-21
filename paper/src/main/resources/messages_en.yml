@@ -9,7 +9,7 @@ help: |-
     <#ffd27a>/xcf library</#ffd27a> <#b8a8ff>· all images, click one to place it</#b8a8ff>
     <#ffd27a>/xcf upload</#ffd27a> <#b8a8ff>· upload your own file in the browser</#b8a8ff>
     <#ffd27a>/xcf info</#ffd27a><#b8a8ff>,</#b8a8ff> <#ffd27a>edit</#ffd27a><#b8a8ff>,</#b8a8ff> <#ffd27a>remove</#ffd27a><#b8a8ff>,</#b8a8ff> <#ffd27a>resize</#ffd27a> <white>WxH</white><#b8a8ff>,</#b8a8ff> <#ffd27a>move</#ffd27a> <white><dir> [blocks]</white>
-    <#ffd27a>/xcf rotate</#ffd27a><#b8a8ff>,</#b8a8ff> <#ffd27a>fit</#ffd27a> <white><stretch|fit|fill></white><#b8a8ff>,</#b8a8ff> <#ffd27a>light</#ffd27a> <white><world|bright></white><#b8a8ff>,</#b8a8ff> <#ffd27a>set</#ffd27a> <white><name|url></white>
+    <#ffd27a>/xcf rotate</#ffd27a><#b8a8ff>,</#b8a8ff> <#ffd27a>fit</#ffd27a> <white><stretch|fit|fill></white><#b8a8ff>,</#b8a8ff> <#ffd27a>light</#ffd27a> <white><world|bright></white><#b8a8ff>,</#b8a8ff> <#ffd27a>filter</#ffd27a> <white><auto|sharp|smooth></white><#b8a8ff>,</#b8a8ff> <#ffd27a>set</#ffd27a> <white><name|url></white>
     <#ffd27a>/xcf list</#ffd27a> <#b8a8ff>· your frames</#b8a8ff>
     <#b8a8ff>Shift + right-click any frame you can edit to open the editor.</#b8a8ff>
 
@@ -78,6 +78,7 @@ fit.unknown: "<prefix> <#ff7a7a>Fit modes:</#ff7a7a> <white>stretch, fit, fill</
 size.invalid: "<prefix> <#ff7a7a>Write the size as</#ff7a7a> <white>WxH</white><#ff7a7a>, e.g.</#ff7a7a> <white>8x4.5</white>"
 move.unknown: "<prefix> <#ff7a7a>Directions:</#ff7a7a> <white>up, down, left, right</white>"
 light.unknown: "<prefix> <#ff7a7a>Lighting:</#ff7a7a> <white>world</white> <#ff7a7a>or</#ff7a7a> <white>bright</white>"
+filter.unknown: "<prefix> <#ff7a7a>Pixel modes:</#ff7a7a> <white>auto, sharp, smooth</white>"
 
 upload.too-big: "The file is too big (limit <max> MiB)."
 upload.rate-limit: "Too many uploads. Wait a minute and try again."
@@ -111,6 +112,10 @@ dialog.field.bright: "<#b8a8ff>Full-Bright Lighting</#b8a8ff>"
 dialog.fit.fit: "<#b8a8ff>Fit</#b8a8ff>"
 dialog.fit.fill: "<#b8a8ff>Fill</#b8a8ff>"
 dialog.fit.stretch: "<#b8a8ff>Stretch</#b8a8ff>"
+dialog.field.filter: "<#b8a8ff>Pixels Up Close</#b8a8ff>"
+dialog.filter.auto: "<#b8a8ff>Auto (sharp for small images)</#b8a8ff>"
+dialog.filter.sharp: "<#b8a8ff>Sharp (pixel art)</#b8a8ff>"
+dialog.filter.smooth: "<#b8a8ff>Smooth (photos)</#b8a8ff>"
 dialog.apply: "<#7dffb0>✔ Apply</#7dffb0>"
 dialog.cancel: "<#c0d0d8>✖ Cancel</#c0d0d8>"
 dialog.delete.button: "<#ff7a7a>🗑 Delete</#ff7a7a>"

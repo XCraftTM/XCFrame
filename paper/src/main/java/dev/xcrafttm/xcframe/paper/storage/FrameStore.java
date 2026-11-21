@@ -2,6 +2,7 @@ package dev.xcrafttm.xcframe.paper.storage;
 
 import dev.xcrafttm.xcframe.common.model.Facing;
 import dev.xcrafttm.xcframe.common.model.FitMode;
+import dev.xcrafttm.xcframe.common.model.TextureFilter;
 import dev.xcrafttm.xcframe.paper.frame.Frame;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -39,6 +40,7 @@ public final class FrameStore {
                         rs.getString("media_hash"),
                         FitMode.valueOf(rs.getString("fit")),
                         rs.getInt("full_bright") != 0,
+                        filter(rs.getString("filter")),
                         rs.getLong("anim_start"),
                         UUID.fromString(rs.getString("owner")),
                         rs.getString("owner_name"),
@@ -48,12 +50,20 @@ public final class FrameStore {
         return result;
     }
 
+    private static TextureFilter filter(String name) {
+        try {
+            return name == null ? TextureFilter.AUTO : TextureFilter.parse(name);
+        } catch (IllegalArgumentException e) {
+            return TextureFilter.AUTO;
+        }
+    }
+
     public void save(Frame f) {
         db.write(c -> {
             try (PreparedStatement st = c.prepareStatement("""
                     INSERT OR REPLACE INTO frames (id, world, x, y, z, facing, rotation, width, height, offset_u,
-                      offset_v, media_hash, fit, full_bright, anim_start, owner, owner_name, created)
-                    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""")) {
+                      offset_v, media_hash, fit, full_bright, anim_start, owner, owner_name, created, filter)
+                    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""")) {
                 st.setString(1, f.id().toString());
                 st.setString(2, f.world());
                 st.setInt(3, f.x());
@@ -72,6 +82,7 @@ public final class FrameStore {
                 st.setString(16, f.owner().toString());
                 st.setString(17, f.ownerName());
                 st.setLong(18, f.created());
+                st.setString(19, f.filter().name());
                 st.executeUpdate();
             }
         });

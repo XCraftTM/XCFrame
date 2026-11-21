@@ -126,7 +126,9 @@ public final class FrameRenderer {
             return;
         }
         int index = m.frameCount() > 1 ? DecodedMedia.frameAt(m.delays(), serverTime - data.animStart()) : 0;
-        Identifier texture = m.frame(index);
+        int imageW = m.width() > 0 ? m.width() : data.mediaWidth();
+        int imageH = m.height() > 0 ? m.height() : data.mediaHeight();
+        Identifier texture = m.frame(index, data.filter().sharp(imageW, imageH));
         RenderType type = RenderTypes.text(texture);
 
         FitLayout layout = FitLayout.of(data.fitMode(), data.width(), data.height(), data.mediaWidth(),

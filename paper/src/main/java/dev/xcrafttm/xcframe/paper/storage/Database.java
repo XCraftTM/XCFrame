@@ -71,7 +71,21 @@ public final class Database implements AutoCloseable {
                       created INTEGER NOT NULL
                     )""");
             st.execute("CREATE INDEX IF NOT EXISTS frames_world ON frames(world)");
+            addColumnIfMissing(st, "frames", "filter", "TEXT NOT NULL DEFAULT 'AUTO'");
         }
+    }
+
+    /** Small schema migration for databases created by older versions. */
+    private static void addColumnIfMissing(Statement st, String table, String column, String definition)
+            throws SQLException {
+        try (java.sql.ResultSet rs = st.executeQuery("PRAGMA table_info(" + table + ")")) {
+            while (rs.next()) {
+                if (column.equalsIgnoreCase(rs.getString("name"))) {
+                    return;
+                }
+            }
+        }
+        st.execute("ALTER TABLE " + table + " ADD COLUMN " + column + " " + definition);
     }
 
     public Connection connection() {

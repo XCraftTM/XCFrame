@@ -94,5 +94,10 @@
   "xcframe.config.distance": "Render Distance (Blocks)",
   "xcframe.config.cache": "Disk Cache (MiB)",
   "xcframe.config.memory": "Texture Memory (MiB)",
-  "xcframe.config.max_texture": "Max Texture Size (px)"
+  "xcframe.config.max_texture": "Max Texture Size (px)",
+  "xcframe.edit.filter": "Pixels",
+  "xcframe.edit.filter_tip": "How the image looks up close. Auto: sharp pixels for small images like block textures, smooth for photos. Sharp: always square pixels. Smooth: always blended.",
+  "xcframe.filter.auto": "Auto",
+  "xcframe.filter.sharp": "Sharp",
+  "xcframe.filter.smooth": "Smooth"
 }

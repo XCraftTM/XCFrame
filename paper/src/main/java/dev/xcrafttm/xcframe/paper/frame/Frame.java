@@ -4,6 +4,7 @@ import dev.xcrafttm.xcframe.common.geometry.FrameGeometry;
 import dev.xcrafttm.xcframe.common.model.Facing;
 import dev.xcrafttm.xcframe.common.model.FitMode;
 import dev.xcrafttm.xcframe.common.model.FrameData;
+import dev.xcrafttm.xcframe.common.model.TextureFilter;
 import dev.xcrafttm.xcframe.paper.media.MediaInfo;
 import java.util.UUID;
 
@@ -23,6 +24,7 @@ public record Frame(
         String mediaHash,
         FitMode fit,
         boolean fullBright,
+        TextureFilter filter,
         long animStart,
         UUID owner,
         String ownerName,
@@ -35,37 +37,43 @@ public record Frame(
 
     public FrameData toData(MediaInfo media, boolean editable) {
         return new FrameData(id, world, x, y, z, facing, rotation, width, height, offsetU, offsetV, mediaHash,
-                media.name(), media.type(), media.width(), media.height(), animStart, fit, fullBright, editable);
+                media.name(), media.type(), media.width(), media.height(), animStart, fit, fullBright, filter,
+                editable);
     }
 
     public Frame withMedia(String hash, long newAnimStart) {
         return new Frame(id, world, x, y, z, facing, rotation, width, height, offsetU, offsetV, hash, fit,
-                fullBright, newAnimStart, owner, ownerName, created);
+                fullBright, filter, newAnimStart, owner, ownerName, created);
     }
 
     public Frame withSize(float newWidth, float newHeight) {
         return new Frame(id, world, x, y, z, facing, rotation, newWidth, newHeight, offsetU, offsetV, mediaHash, fit,
-                fullBright, animStart, owner, ownerName, created);
+                fullBright, filter, animStart, owner, ownerName, created);
     }
 
     public Frame withOffset(float u, float v) {
         return new Frame(id, world, x, y, z, facing, rotation, width, height, u, v, mediaHash, fit, fullBright,
-                animStart, owner, ownerName, created);
+                filter, animStart, owner, ownerName, created);
     }
 
     public Frame withRotation(int newRotation) {
         return new Frame(id, world, x, y, z, facing, newRotation & 3, width, height, offsetU, offsetV, mediaHash, fit,
-                fullBright, animStart, owner, ownerName, created);
+                fullBright, filter, animStart, owner, ownerName, created);
     }
 
     public Frame withFit(FitMode newFit) {
         return new Frame(id, world, x, y, z, facing, rotation, width, height, offsetU, offsetV, mediaHash, newFit,
-                fullBright, animStart, owner, ownerName, created);
+                fullBright, filter, animStart, owner, ownerName, created);
     }
 
     public Frame withFullBright(boolean value) {
         return new Frame(id, world, x, y, z, facing, rotation, width, height, offsetU, offsetV, mediaHash, fit, value,
-                animStart, owner, ownerName, created);
+                filter, animStart, owner, ownerName, created);
+    }
+
+    public Frame withFilter(TextureFilter value) {
+        return new Frame(id, world, x, y, z, facing, rotation, width, height, offsetU, offsetV, mediaHash, fit,
+                fullBright, value, animStart, owner, ownerName, created);
     }
 
     /** Chunk of the frame's centre, for view-range checks. */

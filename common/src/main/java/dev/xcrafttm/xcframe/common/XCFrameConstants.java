@@ -15,7 +15,7 @@ public final class XCFrameConstants {
      * Wire protocol version. Bump on every incompatible packet change so an outdated client gets a clear
      * "please update" message instead of a decode error.
      */
-    public static final int PROTOCOL_VERSION = 1;
+    public static final int PROTOCOL_VERSION = 2;
 
     /**
      * Vanilla 26.3 limits (verified in the decompiled 26.3 sources): ClientboundCustomPayloadPacket allows

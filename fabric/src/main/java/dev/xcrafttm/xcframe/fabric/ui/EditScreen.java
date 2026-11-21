@@ -2,6 +2,7 @@ package dev.xcrafttm.xcframe.fabric.ui;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.xcrafttm.xcframe.common.model.FitMode;
+import dev.xcrafttm.xcframe.common.model.TextureFilter;
 import dev.xcrafttm.xcframe.common.model.FrameData;
 import dev.xcrafttm.xcframe.common.protocol.packet.EditResultPacket;
 import dev.xcrafttm.xcframe.common.protocol.packet.FrameEditPacket;
@@ -52,10 +53,11 @@ public final class EditScreen extends XCScreen implements FrameRenderer.Preview 
     private static final int DIVIDER1_Y = 100;
     private static final int ROTATE_ROW_Y = 107;
     private static final int FIT_ROW_Y = 130;
-    private static final int STEP_ROW_Y = 153;
-    private static final int STATUS_ROW_Y = 178;
-    private static final int DIVIDER2_Y = 193;
-    private static final int BOTTOM_ROW_Y = 199;
+    private static final int FILTER_ROW_Y = 153;
+    private static final int STEP_ROW_Y = 176;
+    private static final int STATUS_ROW_Y = 201;
+    private static final int DIVIDER2_Y = 216;
+    private static final int BOTTOM_ROW_Y = 222;
 
     private final FrameData original;
     private String savedMedia;
@@ -67,6 +69,7 @@ public final class EditScreen extends XCScreen implements FrameRenderer.Preview 
     private int rotation;
     private FitMode fit;
     private boolean fullBright;
+    private TextureFilter filter;
     private boolean lockAspect = true;
     private Step step = Step.BLOCK;
 
@@ -91,7 +94,7 @@ public final class EditScreen extends XCScreen implements FrameRenderer.Preview 
     private boolean updatingBoxes;
 
     public EditScreen(FrameData frame) {
-        super(Component.translatable("xcframe.edit.title"), null, 296, 230);
+        super(Component.translatable("xcframe.edit.title"), null, 296, 253);
         this.original = frame;
         this.media = frame.mediaName().isEmpty() ? frame.mediaHash() : frame.mediaName();
         this.savedMedia = this.media;
@@ -102,6 +105,7 @@ public final class EditScreen extends XCScreen implements FrameRenderer.Preview 
         this.rotation = frame.rotation();
         this.fit = frame.fitMode();
         this.fullBright = frame.fullBright();
+        this.filter = frame.filter();
     }
 
     @Override
@@ -176,6 +180,15 @@ public final class EditScreen extends XCScreen implements FrameRenderer.Preview 
                     fit = v;
                     scheduleAutoSave(CONTROL_AUTOSAVE_MS);
                 }));
+
+        XCWidgets.SegmentBar<TextureFilter> filterBar = addRenderableWidget(new XCWidgets.SegmentBar<>(font, x + 20,
+                panelY + FILTER_ROW_Y, 178, 18, List.of(TextureFilter.AUTO, TextureFilter.SHARP, TextureFilter.SMOOTH),
+                filter, f -> Component.translatable("xcframe.filter." + f.name().toLowerCase(Locale.ROOT)),
+                0xFF1E5638, GREEN, Component.translatable("xcframe.edit.filter"), v -> {
+                    filter = v;
+                    scheduleAutoSave(CONTROL_AUTOSAVE_MS);
+                }));
+        filterBar.setTooltip(Tooltip.create(Component.translatable("xcframe.edit.filter_tip")));
 
         addRenderableWidget(new XCWidgets.SegmentBar<>(font, x + 20, panelY + STEP_ROW_Y, 178, 18,
                 List.of(Step.values()), step, s -> Component.translatable(s.key),
@@ -435,7 +448,7 @@ public final class EditScreen extends XCScreen implements FrameRenderer.Preview 
         String requestedMedia = isUnchangedMedia() ? "" : media;
         lastSentMedia = requestedMedia.isEmpty() ? savedMedia : requestedMedia;
         XCFrameClient.get().network().send(new FrameEditPacket(original.id(), false, requestedMedia, width, height,
-                offsetU, offsetV, rotation, fit, fullBright));
+                offsetU, offsetV, rotation, fit, fullBright, filter));
         setStatus(Component.translatable("xcframe.edit.saving"), LIGHT_AQUA);
     }
 
@@ -619,7 +632,7 @@ public final class EditScreen extends XCScreen implements FrameRenderer.Preview 
                 original.facing(), rotation, width, height, offsetU, offsetV, hash == null ? frame.mediaHash() : hash,
                 known != null ? known.name() : frame.mediaName(),
                 known != null ? known.type() : frame.mediaType(), size[0], size[1], frame.animStart(), fit,
-                fullBright, original.editable());
+                fullBright, filter, original.editable());
         return FrameStore.entry(data);
     }
 
@@ -644,6 +657,7 @@ public final class EditScreen extends XCScreen implements FrameRenderer.Preview 
         divider(graphics, panelY + DIVIDER1_Y);
         PixelIcons.rotate(graphics, x + 2, panelY + ROTATE_ROW_Y + 2, LIGHT_AQUA);
         PixelIcons.fitMode(graphics, x + 2, panelY + FIT_ROW_Y + 2, LAVENDER);
+        PixelIcons.pixels(graphics, x + 2, panelY + FILTER_ROW_Y + 2, GREEN);
         PixelIcons.stepGrid(graphics, x + 2, panelY + STEP_ROW_Y + 2, GOLD);
 
         // Auto-save status on the left (clipped to left column), live offset centered below the 3×3 pad.

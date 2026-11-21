@@ -94,5 +94,10 @@
   "xcframe.config.distance": "Sichtweite (Blöcke)",
   "xcframe.config.cache": "Festplatten-Cache (MiB)",
   "xcframe.config.memory": "Texturspeicher (MiB)",
-  "xcframe.config.max_texture": "Max. Texturgröße (px)"
+  "xcframe.config.max_texture": "Max. Texturgröße (px)",
+  "xcframe.edit.filter": "Pixel",
+  "xcframe.edit.filter_tip": "Wie das Bild aus der Nähe aussieht. Auto: scharfe Pixel bei kleinen Bildern wie Blocktexturen, weich bei Fotos. Scharf: immer eckige Pixel. Weich: immer geglättet.",
+  "xcframe.filter.auto": "Auto",
+  "xcframe.filter.sharp": "Scharf",
+  "xcframe.filter.smooth": "Weich"
 }

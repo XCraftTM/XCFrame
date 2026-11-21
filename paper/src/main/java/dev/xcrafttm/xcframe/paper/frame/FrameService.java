@@ -4,6 +4,7 @@ import dev.xcrafttm.xcframe.common.geometry.FrameGeometry;
 import dev.xcrafttm.xcframe.common.geometry.Vec3;
 import dev.xcrafttm.xcframe.common.model.Facing;
 import dev.xcrafttm.xcframe.common.model.FitMode;
+import dev.xcrafttm.xcframe.common.model.TextureFilter;
 import dev.xcrafttm.xcframe.paper.XCFramePlugin;
 import dev.xcrafttm.xcframe.paper.config.Limits;
 import dev.xcrafttm.xcframe.paper.config.Permissions;
@@ -183,7 +184,7 @@ public final class FrameService {
         long now = System.currentTimeMillis();
         Frame frame = new Frame(UUID.randomUUID(), target.world(), target.x(), target.y(), target.z(),
                 target.facing(), target.rotation(), size[0], size[1], 0, 0, media.hash(), config().defaultFit(),
-                false, now, player.getUniqueId(), player.getName(), now);
+                false, TextureFilter.AUTO, now, player.getUniqueId(), player.getName(), now);
         frames.put(frame);
         tracker.frameChanged(null, frame);
         return Result.ok("place.done", frame);
@@ -206,35 +207,39 @@ public final class FrameService {
 
     /** Desired new state of a frame; the media (if changed) must already be resolved. */
     public record Edit(@Nullable MediaInfo media, float width, float height, float offsetU, float offsetV,
-                       int rotation, FitMode fit, boolean fullBright) {
+                       int rotation, FitMode fit, boolean fullBright, TextureFilter filter) {
 
         public static Edit of(Frame f) {
             return new Edit(null, f.width(), f.height(), f.offsetU(), f.offsetV(), f.rotation(), f.fit(),
-                    f.fullBright());
+                    f.fullBright(), f.filter());
         }
 
         public Edit withMedia(MediaInfo m) {
-            return new Edit(m, width, height, offsetU, offsetV, rotation, fit, fullBright);
+            return new Edit(m, width, height, offsetU, offsetV, rotation, fit, fullBright, filter);
         }
 
         public Edit withSize(float w, float h) {
-            return new Edit(media, w, h, offsetU, offsetV, rotation, fit, fullBright);
+            return new Edit(media, w, h, offsetU, offsetV, rotation, fit, fullBright, filter);
         }
 
         public Edit withOffset(float u, float v) {
-            return new Edit(media, width, height, u, v, rotation, fit, fullBright);
+            return new Edit(media, width, height, u, v, rotation, fit, fullBright, filter);
         }
 
         public Edit withRotation(int r) {
-            return new Edit(media, width, height, offsetU, offsetV, r & 3, fit, fullBright);
+            return new Edit(media, width, height, offsetU, offsetV, r & 3, fit, fullBright, filter);
         }
 
         public Edit withFit(FitMode f) {
-            return new Edit(media, width, height, offsetU, offsetV, rotation, f, fullBright);
+            return new Edit(media, width, height, offsetU, offsetV, rotation, f, fullBright, filter);
         }
 
         public Edit withFullBright(boolean b) {
-            return new Edit(media, width, height, offsetU, offsetV, rotation, fit, b);
+            return new Edit(media, width, height, offsetU, offsetV, rotation, fit, b, filter);
+        }
+
+        public Edit withFilter(TextureFilter value) {
+            return new Edit(media, width, height, offsetU, offsetV, rotation, fit, fullBright, value);
         }
     }
 
@@ -262,7 +267,8 @@ public final class FrameService {
                 .withOffset(edit.offsetU(), edit.offsetV())
                 .withRotation(edit.rotation())
                 .withFit(edit.fit())
-                .withFullBright(edit.fullBright());
+                .withFullBright(edit.fullBright())
+                .withFilter(edit.filter());
         if (edit.media() != null && !edit.media().hash().equals(current.mediaHash())) {
             updated = updated.withMedia(edit.media().hash(), System.currentTimeMillis());
         }
