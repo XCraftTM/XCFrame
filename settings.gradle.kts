@@ -1,6 +1,7 @@
 pluginManagement {
     repositories {
         maven("https://maven.fabricmc.net/") { name = "Fabric" }
+        maven("https://maven.kikugie.dev/releases") { name = "KikuGie" }
         mavenCentral()
         gradlePluginPortal()
     }
@@ -12,8 +13,20 @@ pluginManagement {
 
 plugins {
     id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
+    id("dev.kikugie.stonecutter") version "0.10.1"
 }
 
 rootProject.name = "XCFrame"
 
-include("common", "paper", "fabric")
+include("common", "paper")
+
+stonecutter {
+    kotlinController = true
+    centralScript = "build.gradle.kts"
+    create(rootProject) {
+        vcsVersion = "26.3"
+        branch("fabric") {
+            versions("26.3", "26.4")
+        }
+    }
+}

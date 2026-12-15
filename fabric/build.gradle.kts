@@ -1,6 +1,12 @@
 plugins {
     id("net.fabricmc.fabric-loom")
+    id("dev.kikugie.stonecutter")
 }
+
+val mcVersion = stonecutter.current.version
+val modVersion = rootProject.property("mod_version").toString()
+
+version = "$modVersion+$mcVersion"
 
 base {
     archivesName.set("XCFrame-Fabric")
@@ -30,7 +36,7 @@ dependencies {
 loom {
     runs {
         named("client") {
-            runDir = "../run/client"
+            runDir = "../../../run/client/$mcVersion"
         }
         named("server") {
             ideConfigGenerated(false)
@@ -50,4 +56,13 @@ tasks.processResources {
         into("assets/xcframe")
         rename { "icon.png" }
     }
+}
+
+val copyToModuleLibs = tasks.register<Copy>("copyToModuleLibs") {
+    from(tasks.jar)
+    into(parent!!.layout.buildDirectory.dir("libs"))
+}
+
+tasks.assemble {
+    dependsOn(copyToModuleLibs)
 }

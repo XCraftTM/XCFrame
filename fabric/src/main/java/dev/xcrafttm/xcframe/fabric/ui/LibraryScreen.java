@@ -127,9 +127,9 @@ public final class LibraryScreen extends XCScreen {
                 button.setMessage(Component.literal(e.name() + "  ")
                         .append(colored(Component.literal(e.width() + "×" + e.height() + " "), LIGHT_AQUA))
                         .append(colored(Component.literal(e.type().name()), typeColor)));
-                button.visible = true;
+                XCWidgets.setVisible(button, true);
             } else {
-                button.visible = false;
+                XCWidgets.setVisible(button, false);
             }
         }
         if (prev != null) {
@@ -147,8 +147,7 @@ public final class LibraryScreen extends XCScreen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
-        super.extractRenderState(graphics, mouseX, mouseY, a);
+    protected void renderContent(GuiGraphicsExtractor graphics) {
         int bottom = panelY + panelHeight - 30;
         divider(graphics, bottom - 6);
         Component info = loading ? Component.translatable("xcframe.loading")

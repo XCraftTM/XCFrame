@@ -647,8 +647,7 @@ public final class EditScreen extends XCScreen implements FrameRenderer.Preview 
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
-        super.extractRenderState(graphics, mouseX, mouseY, a);
+    protected void renderContent(GuiGraphicsExtractor graphics) {
         int x = left();
 
         label(graphics, Component.translatable("xcframe.edit.media"), x, panelY + IMAGE_LABEL_Y, LAVENDER);

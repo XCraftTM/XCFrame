@@ -60,6 +60,7 @@ public final class MediaManager {
         @Nullable ChunkAssembler assembler;
         final Deque<List<NativeImage>> pending = new ArrayDeque<>();
         final List<Identifier> frames = new ArrayList<>();
+        final List<MediaTexture> uploaded = new ArrayList<>();
         int[] delays = {0};
         int width;
         int height;
@@ -364,9 +365,10 @@ public final class MediaManager {
                 try {
                     MediaTexture texture = new MediaTexture("XCFrame " + m.hash.substring(0, 8) + "#" + m.frames.size(),
                             mips);
-                    textures.register(id, texture);
-                    textures.register(sharpId(id), texture.sharpView());
+                    texture.register(textures, id);
+                    texture.registerSharpView(textures, sharpId(id));
                     m.frames.add(id);
+                    m.uploaded.add(texture);
                     m.bytes += texture.bytes();
                     usedBytes += texture.bytes();
                     budget -= texture.bytes();
@@ -420,6 +422,8 @@ public final class MediaManager {
             textures.release(sharpId(id));
             textures.release(id);
         }
+        m.uploaded.forEach(MediaTexture::close);
+        m.uploaded.clear();
         usedBytes -= m.bytes;
         m.frames.clear();
         m.bytes = 0;

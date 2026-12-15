@@ -9,3 +9,5 @@ run/
 build-log.txt
 client-log.txt
 gensources-log.txt
+fabric/versions/*/build/
+fabric/versions/*/.gradle/

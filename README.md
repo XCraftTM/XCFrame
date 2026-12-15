@@ -1,64 +1,86 @@
 # XCFrame
 
-Images and GIFs on any wall, floor, or ceiling — without item frames. Players with the XCFrame Fabric mod see them in native HD resolution; players without the mod see a packet-only map-quality fallback.
+Place **HD images and animated GIFs** on any wall, floor, or ceiling in Minecraft — without item frames.
 
-## What you need
+Players using the optional **XCFrame Fabric client mod** see frames rendered in native HD resolution with smooth or crisp pixel filtering. Vanilla players without the mod automatically see a packet-only map-quality fallback powered by PacketEvents and can still edit frames through Minecraft's native Paper Dialog UI.
 
-| Side | Jar | Requires |
+## Features
+
+- **Native HD rendering & animated GIFs** on any block face (walls, floors, ceilings) — supports **PNG, JPEG, GIF, BMP, and WebP**
+- **Vanilla compatibility** via optional packet-only map fallback ([PacketEvents](https://github.com/retrooper/packetevents)) — no extra entities or item frames required
+- **Per-frame pixel filtering** (`auto`, `sharp`, `smooth`) so pixel art stays crisp while photos stay smooth
+- **In-game editors for everyone:**
+  - **Fabric mod:** Live-preview editor (`Shift + Right-Click`) and upload screen (`U`)
+  - **Vanilla clients:** Native Paper Dialog UI (`Shift + Right-Click` or `/xcf edit`)
+- **Shared media library** with search, rename, delete, and wand-based area selection (`/xcf wand`)
+- **Optional embedded web upload server** with single-use tokens and optional direct HTTP media delivery (`/media/<sha256>`) with automatic plugin-channel fallback
+- **Permission-based limits** (per-group frame/size limits, independent of game mode) and built-in **English & German** localization
+
+## Requirements
+
+| Side | Jar | Supported Versions & Dependencies |
 | --- | --- | --- |
-| Server | `XCFrame-Paper-<version>.jar` | Paper 26.3, Java 25, optional [PacketEvents](https://github.com/retrooper/packetevents) 2.14+ (for vanilla map fallback) |
-| Client (optional) | `XCFrame-Fabric-<version>.jar` | Minecraft 26.3, Fabric Loader 0.20.1+, Fabric API, optional Mod Menu (for config screen button) |
+| **Server** | `XCFrame-Paper-<version>.jar` | **Paper 26.3+** (single JAR for 26.3, 26.4 & newer), Java 25, optional [PacketEvents](https://github.com/retrooper/packetevents) 2.15+ (for vanilla map fallback) |
+| **Client** *(optional)* | `XCFrame-Fabric-<version>+<mc>.jar` | **Minecraft 26.3 / 26.4**, Fabric Loader 0.20.1+, [Fabric API](https://modrinth.com/mod/fabric-api), optional [Mod Menu](https://modrinth.com/mod/modmenu) |
 
-## Install
+## Installation
 
-### Server (Paper 26.3)
+### Server (Paper 26.3+)
 
-1. Drop `XCFrame-Paper-<version>.jar` into `plugins/`.
-2. For vanilla players (map-quality fallback), also install `packetevents-spigot-2.14.0+.jar` in `plugins/`. Without PacketEvents, XCFrame still runs in HD-only mode for modded players.
+1. Download `XCFrame-Paper-<version>.jar` from [Releases](https://github.com/XCraftTM/XCFrame/releases) and drop it into `plugins/`.
+2. *(Optional, recommended)* Install **PacketEvents 2.15+** in `plugins/` so vanilla players see map-quality fallbacks. Without PacketEvents, XCFrame still runs in HD-only mode for modded clients.
 3. Start the server once to generate `plugins/XCFrame/config.yml`, `messages_en.yml`, and `messages_de.yml`.
-4. Reload changes any time with `/xcf reload`.
+4. Apply config changes any time with `/xcf reload`.
 
-### Client (Fabric 26.3, optional for HD)
+### Client (Fabric 26.3 / 26.4 — optional for HD)
 
-1. Install Fabric Loader 0.20.1+ and Fabric API for Minecraft 26.3.
-2. Drop `XCFrame-Fabric-<version>.jar` into `.minecraft/mods/`.
-3. Press `U` (configurable in Controls → XCFrame) to open the upload screen, **Shift + Right-Click** any frame you may edit to open the centered live-preview editor, or run `/xcfclient config` / `/xcfclient status`. Vanilla players can also **Shift + Right-Click** a frame (or run `/xcf edit`) to edit it through Minecraft's native Paper Dialog UI.
+1. Install **Fabric Loader 0.20.1+** and **Fabric API** for your Minecraft version (`26.3` or `26.4`).
+2. Download the matching `XCFrame-Fabric-<version>+26.3.jar` or `XCFrame-Fabric-<version>+26.4.jar` from [Releases](https://github.com/XCraftTM/XCFrame/releases) into `.minecraft/mods/`.
+3. Press `U` (configurable under *Controls → XCFrame*) to open the upload screen, **Shift + Right-Click** any frame you can edit to open the live-preview editor, or use `/xcfclient config` / `/xcfclient status`.
 
 ## Commands
 
-`/xcf` has the aliases `/image` and `/img` (all subcommands and tab completions work under all three):
+`/xcf` also has the aliases `/image` and `/img` (all subcommands and tab completions work under all three):
 
-- `/xcf place <name|hash|url> [WxH]` — place an image or GIF on the block face you look at (or fill your wand selection). Supports PNG, JPEG, GIF, BMP, and WebP.
-- `/xcf wand [clear]` — get the selection wand (left-click corner 1, right-click corner 2 with an aqua particle outline, then `/xcf place <media>`).
-- `/xcf library [search <query> | rename <old> <new> | delete <name>]` — browse and manage the shared media library.
-- `/xcf upload` — generate a single-use browser upload link (when `web.enabled: true`).
-- `/xcf info` — show dimensions, owner, uploader, source URL/filename, and hash of the looked-at frame.
-- `/xcf list [player]` — list placed frames with clickable teleport links.
-- `/xcf edit` — open the native Paper Dialog editor for the looked-at frame (vanilla players can also Shift + Right-Click a frame).
-- `/xcf resize <WxH>`, `/xcf move <up|down|left|right> [blocks]`, `/xcf rotate [0|90|180|270]`, `/xcf fit <stretch|fit|fill>`, `/xcf light <world|bright>`, `/xcf set <media>` — edit the looked-at frame via commands.
-- `/xcf remove [radius <blocks>]` — remove the looked-at frame (or all frames in a radius, admin).
-- `/xcf reload` — reload `config.yml`, messages, limits, fallback, and web server.
-- `/xcf debug <player>` — show handshake state, registered channels, and visible frame count for troubleshooting.
+| Command | Description |
+| --- | --- |
+| `/xcf place <name\|hash\|url> [WxH]` | Place an image or GIF on the looked-at block face (or fill your wand selection) |
+| `/xcf wand [clear]` | Get the selection wand (left-click corner 1, right-click corner 2, then `/xcf place <media>`) |
+| `/xcf library [search <query> \| rename <old> <new> \| delete <name>]` | Browse and manage the shared media library |
+| `/xcf upload` | Generate a single-use browser upload link (when `web.enabled: true`) |
+| `/xcf edit` | Open the native Paper Dialog editor for the looked-at frame |
+| `/xcf info` | Show dimensions, owner, uploader, source, and hash of the looked-at frame |
+| `/xcf list [player]` | List placed frames with clickable teleport links |
+| `/xcf resize <WxH>` | Resize the looked-at frame |
+| `/xcf move <up\|down\|left\|right> [blocks]` | Move the looked-at frame along the wall |
+| `/xcf rotate [0\|90\|180\|270]` | Rotate the looked-at frame |
+| `/xcf fit <stretch\|fit\|fill>` | Change aspect-ratio fit mode |
+| `/xcf filter <auto\|sharp\|smooth>` | Change per-frame texture filtering |
+| `/xcf light <world\|bright>` | Switch between world lighting and full-bright |
+| `/xcf set <media>` | Replace the image/GIF of the looked-at frame |
+| `/xcf remove [radius <blocks>]` | Remove the looked-at frame (or all frames within a radius, admin) |
+| `/xcf reload` | Reload config, messages, limits, fallback, and embedded web server |
+| `/xcf debug <player>` | Inspect handshake state, registered channels, and visible frames |
 
 ## Permissions
 
-Game mode never matters (survival, creative, and adventure behave identically); access is controlled purely by permissions:
+Access is controlled purely by permissions (game mode does not matter):
 
-- `xcframe.use` (default: true) — help, library, info, list
-- `xcframe.place` (default: true) — place from library, wand
-- `xcframe.place.url` (default: true) — place directly from URLs
-- `xcframe.upload` (default: true) — upload via mod screen or web page
-- `xcframe.edit.own` / `xcframe.remove.own` (default: true) — edit or remove your own frames
-- `xcframe.edit.any` / `xcframe.remove.any` (default: op) — edit or remove any frame, `/xcf remove radius`
-- `xcframe.admin` (default: op) — reload, library delete, list other players, debug, bypass all limits
-- `xcframe.limit.<group>` — use per-group limits defined under `limits:` in `config.yml` (e.g. `xcframe.limit.vip`)
+- `xcframe.use` *(default: `true`)* — help, library, info, list
+- `xcframe.place` *(default: `true`)* — place from library, wand
+- `xcframe.place.url` *(default: `true`)* — place directly from URLs
+- `xcframe.upload` *(default: `true`)* — upload via mod screen or web page
+- `xcframe.edit.own` / `xcframe.remove.own` *(default: `true`)* — edit or remove your own frames
+- `xcframe.edit.any` / `xcframe.remove.any` *(default: `op`)* — edit or remove any frame, `/xcf remove radius`
+- `xcframe.admin` *(default: `op`)* — reload, library delete, list other players, debug, bypass limits
+- `xcframe.limit.<group>` — apply per-group limits from `limits:` in `config.yml` (e.g. `xcframe.limit.vip`)
 
-## Web upload page & optional HTTP media serving (Pterodactyl)
+## Web Upload Page & Optional HTTP Media Serving
 
-The embedded web server is **off by default** (`web.enabled: false`). To enable browser uploads for vanilla players (and optionally fast HTTP media downloads for modded clients):
+The embedded web server is **disabled by default** (`web.enabled: false`). To enable browser uploads (and optionally faster direct HTTP media downloads for modded clients):
 
-1. On Pterodactyl (or similar game panels), allocate an extra port (e.g. `8765`) for your server in **Network → Create Allocation**.
-2. In `plugins/XCFrame/config.yml`:
+1. Allocate an extra port on your host/panel (e.g. `8765` in Pterodactyl under **Network → Create Allocation**).
+2. Configure `plugins/XCFrame/config.yml`:
    ```yaml
    web:
      enabled: true
@@ -68,24 +90,31 @@ The embedded web server is **off by default** (`web.enabled: false`). To enable 
      token-minutes: 10
      serve-media: true # optional: lets modded clients download media directly via /media/<sha256>
    ```
-3. Run `/xcf reload`. If `serve-media` is enabled and a player's firewall blocks the port, the mod automatically falls back to Minecraft plugin channels.
+3. Run `/xcf reload`. If a player's firewall blocks the HTTP port, the mod automatically falls back to Minecraft plugin channels.
 
 ## Building
+
+Requires **Java 25**. `:common` and `:paper` build as standard modules; `:fabric` uses [Stonecutter](https://stonecutter.kikugie.dev/) for multi-version Fabric builds (`26.3` and `26.4`).
 
 ```bash
 ./gradlew build
 ```
 
-> On Windows, if the repository sits in a path containing `&`, invoke the wrapper jar directly (`java -classpath gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain build`) or run `./gradlew build` in Git Bash.
+Output JARs are written to:
+- `paper/build/libs/XCFrame-Paper-<version>.jar`
+- `fabric/build/libs/XCFrame-Fabric-<version>+26.3.jar`
+- `fabric/build/libs/XCFrame-Fabric-<version>+26.4.jar`
 
-Output jars land in `paper/build/libs/` and `fabric/build/libs/`. `./gradlew :paper:deployTestServer` copies the Paper jar into `testserver/plugins/`.
+`./gradlew :paper:deployTestServer` copies the Paper JAR into `testserver/plugins/`.
 
-## Docs
+> **Windows note:** If the project path contains `&`, invoke the Gradle wrapper directly via Java (`java -classpath gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain build`) or run `./gradlew build` in Git Bash.
 
-- [docs/PLAN.md](docs/PLAN.md): build plan, status, and milestones
-- [docs/VERSIONS.md](docs/VERSIONS.md): verified dependency versions and 26.3 API facts
-- [docs/DECISIONS.md](docs/DECISIONS.md): design choices and why
-- [docs/TESTING.md](docs/TESTING.md): manual test checklist
+## Documentation
+
+- [docs/PLAN.md](docs/PLAN.md) — build plan, status, and milestones
+- [docs/VERSIONS.md](docs/VERSIONS.md) — dependency versions and API notes
+- [docs/DECISIONS.md](docs/DECISIONS.md) — architectural decisions
+- [docs/TESTING.md](docs/TESTING.md) — manual test checklist
 
 ## License
 

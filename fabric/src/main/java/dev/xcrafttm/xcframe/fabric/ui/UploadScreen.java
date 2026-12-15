@@ -38,6 +38,7 @@ public final class UploadScreen extends XCScreen {
     private int previewWidth;
     private int previewHeight;
     private boolean hasPreview;
+    private @Nullable MediaTexture previewTexture;
     private Component status = Component.empty();
     private int statusColor = LAVENDER;
     private ClientUploads.@Nullable Upload running;
@@ -202,10 +203,23 @@ public final class UploadScreen extends XCScreen {
             }
         }
         List<NativeImage> mips = MediaTexture.buildMips(dst, w, h);
-        minecraft.getTextureManager().register(PREVIEW, new MediaTexture("XCFrame upload preview", mips));
+        releasePreview();
+        previewTexture = new MediaTexture("XCFrame upload preview", mips);
+        previewTexture.register(minecraft.getTextureManager(), PREVIEW);
         previewWidth = w;
         previewHeight = h;
         hasPreview = true;
+    }
+
+    private void releasePreview() {
+        if (hasPreview && minecraft != null) {
+            minecraft.getTextureManager().release(PREVIEW);
+            hasPreview = false;
+        }
+        if (previewTexture != null) {
+            previewTexture.close();
+            previewTexture = null;
+        }
     }
 
     private void send() {
@@ -236,8 +250,7 @@ public final class UploadScreen extends XCScreen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
-        super.extractRenderState(graphics, mouseX, mouseY, a);
+    protected void renderContent(GuiGraphicsExtractor graphics) {
         int x = left();
         int w = contentWidth();
         label(graphics, Component.translatable("xcframe.upload.file"), x, panelY + 28, LAVENDER);
@@ -265,9 +278,6 @@ public final class UploadScreen extends XCScreen {
     @Override
     public void removed() {
         loadToken++;
-        if (hasPreview && minecraft != null) {
-            minecraft.getTextureManager().release(PREVIEW);
-            hasPreview = false;
-        }
+        releasePreview();
     }
 }

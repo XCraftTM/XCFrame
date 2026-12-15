@@ -71,11 +71,40 @@ abstract class XCScreen extends Screen {
                 Component.translatable("xcframe.close"), PixelIcons::cross, 10, XCWidgets.Tone.SLATE, this::onClose));
     }
 
+    //? if >=26.4 {
+    /*@Override
+    public void extractBackground(GuiGraphicsExtractor graphics) {
+        if (minecraft == null || minecraft.level == null) {
+            super.extractBackground(graphics);
+        }
+        drawPanelChrome(graphics);
+    }
+
+    @Override
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        super.extractRenderState(graphics);
+        renderContent(graphics);
+    }
+    *///?} else {
     @Override
     public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
         if (minecraft == null || minecraft.level == null) {
             super.extractBackground(graphics, mouseX, mouseY, a);
         }
+        drawPanelChrome(graphics);
+    }
+
+    @Override
+    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
+        super.extractRenderState(graphics, mouseX, mouseY, a);
+        renderContent(graphics);
+    }
+    //?}
+
+    protected void renderContent(GuiGraphicsExtractor graphics) {
+    }
+
+    private void drawPanelChrome(GuiGraphicsExtractor graphics) {
         // Subtle drop shadow + WaterFrames dark slate-navy window frame.
         graphics.fill(panelX + 3, panelY + 3, panelX + panelWidth + 3, panelY + panelHeight + 3, 0x55000000);
         graphics.fill(panelX, panelY, panelX + panelWidth, panelY + panelHeight, OUTER_FRAME);

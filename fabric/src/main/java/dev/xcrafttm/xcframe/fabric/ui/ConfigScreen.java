@@ -50,8 +50,7 @@ public final class ConfigScreen extends XCScreen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
-        super.extractRenderState(graphics, mouseX, mouseY, a);
+    protected void renderContent(GuiGraphicsExtractor graphics) {
         int x = left();
         divider(graphics, panelY + 66);
         label(graphics, Component.translatable("xcframe.config.distance"), x, panelY + 77, LAVENDER);

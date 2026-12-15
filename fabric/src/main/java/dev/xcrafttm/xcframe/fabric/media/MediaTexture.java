@@ -9,10 +9,18 @@ import com.mojang.renderpearl.api.textures.AddressMode;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.renderpearl.api.textures.GpuSampler;
 import com.mojang.renderpearl.api.textures.GpuTexture;
+import com.mojang.renderpearl.api.textures.GpuTextureView;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.OptionalDouble;
+//? if >=26.4 {
+/*import net.minecraft.client.renderer.texture.ExternalTextureProvider;
+import net.minecraft.client.renderer.texture.TextureHandle;
+*///?} else {
 import net.minecraft.client.renderer.texture.AbstractTexture;
+//?}
+import net.minecraft.client.renderer.texture.TextureManager;
+import net.minecraft.resources.Identifier;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -20,11 +28,20 @@ import org.jspecify.annotations.Nullable;
  * pictures and fine text stay razor-sharp even when viewed at an angle on a wall. The mip chain is built off-thread
  * with {@link #buildMips}; the constructor (render thread) only uploads.
  */
+//? if >=26.4 {
+/*public final class MediaTexture implements TextureHandle, AutoCloseable {
+*///?} else {
 public final class MediaTexture extends AbstractTexture {
+//?}
 
     private static @Nullable GpuSampler sharedMipSampler;
     private static @Nullable GpuSampler sharedSharpMipSampler;
 
+    //? if >=26.4 {
+    /*private @Nullable GpuTexture texture;
+    private @Nullable GpuTextureView textureView;
+    private GpuSampler sampler;
+    *///?}
     private final long bytes;
     private boolean mipmapped;
 
@@ -42,13 +59,43 @@ public final class MediaTexture extends AbstractTexture {
         return sharedSharpMipSampler;
     }
 
+    /** Registers this smooth-sampled texture under {@code id}. */
+    public void register(TextureManager textures, Identifier id) {
+        //? if >=26.4 {
+        /*textures.registerProvider(id, new ExternalTextureProvider(this, (ignoredId, ignoredPath) -> {}));
+        *///?} else {
+        textures.register(id, this);
+        //?}
+    }
+
     /**
-     * The same GPU texture with sharp magnification, registered under a second id so each frame can choose. It owns
-     * nothing: closing it leaves the shared texture alone (the {@link MediaTexture} releases it).
+     * Registers the same GPU texture with sharp magnification under a second id so each frame can choose. The sharp
+     * view owns nothing: releasing it leaves the shared texture alone (closing the {@link MediaTexture} releases it).
      */
-    public AbstractTexture sharpView() {
-        MediaTexture owner = this;
+    public void registerSharpView(TextureManager textures, Identifier id) {
         GpuSampler sharp = sharpSampler(RenderSystem.getDevice(), mipmapped);
+        //? if >=26.4 {
+        /*MediaTexture owner = this;
+        TextureHandle viewHandle = new TextureHandle() {
+            @Override
+            public GpuTextureView textureView() {
+                return owner.textureView();
+            }
+
+            @Override
+            public GpuSampler sampler() {
+                return sharp;
+            }
+        };
+        textures.registerProvider(id, new ExternalTextureProvider(viewHandle, (ignoredId, ignoredPath) -> {}));
+        *///?} else {
+        textures.register(id, sharpView(sharp));
+        //?}
+    }
+
+    //? if <26.4 {
+    private AbstractTexture sharpView(GpuSampler sharp) {
+        MediaTexture owner = this;
         return new AbstractTexture() {
             @Override
             public GpuTexture getTexture() {
@@ -56,7 +103,7 @@ public final class MediaTexture extends AbstractTexture {
             }
 
             @Override
-            public com.mojang.renderpearl.api.textures.GpuTextureView getTextureView() {
+            public GpuTextureView getTextureView() {
                 return owner.getTextureView();
             }
 
@@ -66,6 +113,32 @@ public final class MediaTexture extends AbstractTexture {
             }
         };
     }
+    //?} else {
+    /*@Override
+    public GpuTextureView textureView() {
+        if (textureView == null) {
+            throw new IllegalStateException("Texture has been closed");
+        }
+        return textureView;
+    }
+
+    @Override
+    public GpuSampler sampler() {
+        return sampler;
+    }
+
+    @Override
+    public void close() {
+        if (textureView != null) {
+            textureView.close();
+            textureView = null;
+        }
+        if (texture != null) {
+            texture.close();
+            texture = null;
+        }
+    }
+    *///?}
 
     private static GpuSampler mipSampler(GpuDevice device) {
         if (sharedMipSampler == null) {
@@ -92,12 +165,20 @@ public final class MediaTexture extends AbstractTexture {
             long total = 0;
             for (int i = 0; i < mips.size(); i++) {
                 NativeImage level = mips.get(i);
+                //? if >=26.4 {
+                /*level.writeToGpuTexture(encoder, this.texture, i, 0, 0, 0);
+                *///?} else {
                 encoder.writeToTexture(this.texture, level, i, 0, 0, 0);
+                //?}
                 total += (long) level.getWidth() * level.getHeight() * 4;
             }
             this.bytes = total;
         } catch (RuntimeException | Error e) {
+            //? if >=26.4 {
+            /*close();
+            *///?} else {
             releaseTextures();
+            //?}
             throw e;
         } finally {
             mips.forEach(NativeImage::close);

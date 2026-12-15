@@ -12,7 +12,11 @@ import dev.xcrafttm.xcframe.fabric.media.MediaManager;
 import dev.xcrafttm.xcframe.fabric.media.MediaTexture;
 import dev.xcrafttm.xcframe.fabric.state.FrameStore;
 import dev.xcrafttm.xcframe.fabric.state.ServerInfo;
+//? if >=26.4 {
+/*import net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext;
+*///?} else {
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
+//?}
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.culling.Frustum;
@@ -64,14 +68,18 @@ public final class FrameRenderer {
 
     private Identifier whiteTexture() {
         if (!whiteRegistered) {
-            Minecraft.getInstance().getTextureManager().register(WHITE,
-                    new MediaTexture("XCFrame placeholder", MediaTexture.buildMips(new int[]{0xFFFFFFFF}, 1, 1)));
+            new MediaTexture("XCFrame placeholder", MediaTexture.buildMips(new int[]{0xFFFFFFFF}, 1, 1))
+                    .register(Minecraft.getInstance().getTextureManager(), WHITE);
             whiteRegistered = true;
         }
         return WHITE;
     }
 
+    //? if >=26.4 {
+    /*public void render(LevelSubmitContext context) {
+    *///?} else {
     public void render(LevelRenderContext context) {
+    //?}
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
         if (level == null || !config.showFrames || !server.active()) {
@@ -97,8 +105,13 @@ public final class FrameRenderer {
         }
     }
 
+    //? if >=26.4 {
+    /*private void draw(LevelSubmitContext context, ClientLevel level, FrameStore.Entry entry, Vec3 cam,
+                      Frustum frustum, double maxDistance, long serverTime) {
+    *///?} else {
     private void draw(LevelRenderContext context, ClientLevel level, FrameStore.Entry entry, Vec3 cam,
                       Frustum frustum, double maxDistance, long serverTime) {
+    //?}
         FrameData data = entry.data();
         FrameGeometry g = entry.geometry();
         Vec3 center = g.center();
@@ -200,7 +213,11 @@ public final class FrameRenderer {
     }
 
     /** Translucent panel + progress/error bar while media downloads, decodes, or failed to load. */
+    //? if >=26.4 {
+    /*private void drawPlaceholder(LevelSubmitContext context, FrameGeometry g, Vec3 cam, MediaManager.Media m) {
+    *///?} else {
     private void drawPlaceholder(LevelRenderContext context, FrameGeometry g, Vec3 cam, MediaManager.Media m) {
+    //?}
         boolean failed = m.state() == MediaManager.State.FAILED;
         int bgColor = failed ? 0xAA3A1014 : 0x990E1A22;
         int barColor = failed ? 0xEEFF6B6B : 0xEE2EE6D6;

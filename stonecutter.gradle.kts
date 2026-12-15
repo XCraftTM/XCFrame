@@ -1,8 +1,11 @@
 plugins {
+    id("dev.kikugie.stonecutter")
     // Versions live in settings.gradle.kts; declared here so both plugins share one classloader.
     id("net.fabricmc.fabric-loom") apply false
     id("com.gradleup.shadow") apply false
 }
+
+stonecutter.active("26.3")
 
 subprojects {
     group = "dev.xcrafttm"

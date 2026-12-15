@@ -58,6 +58,39 @@ final class XCWidgets {
     private XCWidgets() {
     }
 
+    static void setVisible(AbstractWidget widget, boolean visible) {
+        //? if >=26.4 {
+        /*widget.setVisible(visible);
+        *///?} else {
+        widget.visible = visible;
+        //?}
+    }
+
+    /** Shared base for custom widgets so Minecraft's 26.4 render-signature change lives in one place. */
+    abstract static class XCWidget extends AbstractWidget {
+        protected XCWidget(int x, int y, int w, int h, Component narration) {
+            super(x, y, w, h, narration);
+        }
+
+        protected final boolean hoveredOrFocused() {
+            return isHovered() || isFocused();
+        }
+
+        //? if >=26.4 {
+        /*@Override
+        protected final void extractWidgetRenderState(GuiGraphicsExtractor g) {
+            renderWidget(g, g.mouseX(), g.mouseY());
+        }
+        *///?} else {
+        @Override
+        protected final void extractWidgetRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float a) {
+            renderWidget(g, mouseX, mouseY);
+        }
+        //?}
+
+        protected abstract void renderWidget(GuiGraphicsExtractor g, int mouseX, int mouseY);
+    }
+
     /** Crisp 1px-outlined flat panel with subtle top/left highlight and bottom/right shadow. */
     static void drawBevel(GuiGraphicsExtractor g, int x, int y, int w, int h, int fill, int border) {
         g.fill(x + 1, y + 1, x + w - 1, y + h - 1, fill);
@@ -79,16 +112,28 @@ final class XCWidgets {
             this.accentBorder = accentBorder;
         }
 
+        //? if >=26.4 {
+        /*@Override
+        public void extractWidgetRenderState(GuiGraphicsExtractor g) {
+            super.extractWidgetRenderState(g);
+            drawAccentBorder(g);
+        }
+        *///?} else {
         @Override
         public void extractWidgetRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float a) {
             super.extractWidgetRenderState(g, mouseX, mouseY, a);
+            drawAccentBorder(g);
+        }
+        //?}
+
+        private void drawAccentBorder(GuiGraphicsExtractor g) {
             int border = isFocused() ? BORDER_CYAN : (accentBorder ? 0xFF3A9EB0 : BORDER_DARK);
             g.outline(getX(), getY(), width, height, border);
         }
     }
 
     /** Flat beveled button with optional 10×10 pixel icon and colored tone. */
-    static final class FlatButton extends AbstractWidget {
+    static final class FlatButton extends XCWidget {
         private final Font font;
         private final Runnable onPress;
         private Tone tone;
@@ -120,9 +165,9 @@ final class XCWidgets {
         }
 
         @Override
-        protected void extractWidgetRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float a) {
-            int fill = !active ? FILL_DISABLED : (isHoveredOrFocused() ? tone.hover : tone.normal);
-            int border = isHoveredOrFocused() && active ? BORDER_CYAN : BORDER_DARK;
+        protected void renderWidget(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+            int fill = !active ? FILL_DISABLED : (hoveredOrFocused() ? tone.hover : tone.normal);
+            int border = hoveredOrFocused() && active ? BORDER_CYAN : BORDER_DARK;
             drawBevel(g, getX(), getY(), width, height, fill, border);
             int textColor = active ? tone.text : 0xFF7D8B99;
             int iconC = active ? iconColor : 0xFF7D8B99;
@@ -147,7 +192,7 @@ final class XCWidgets {
     }
 
     /** Square icon-only button (used for 14×14 width/height aspect-fit icons and compact close buttons). */
-    static final class IconBoxButton extends AbstractWidget {
+    static final class IconBoxButton extends XCWidget {
         private final PixelIcons.Icon icon;
         private final int iconSize;
         private final Tone tone;
@@ -170,9 +215,9 @@ final class XCWidgets {
         }
 
         @Override
-        protected void extractWidgetRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float a) {
-            int fill = !active ? FILL_DISABLED : (isHoveredOrFocused() ? tone.hover : tone.normal);
-            int border = isHoveredOrFocused() && active ? BORDER_CYAN : BORDER_DARK;
+        protected void renderWidget(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+            int fill = !active ? FILL_DISABLED : (hoveredOrFocused() ? tone.hover : tone.normal);
+            int border = hoveredOrFocused() && active ? BORDER_CYAN : BORDER_DARK;
             drawBevel(g, getX(), getY(), width, height, fill, border);
             int ix = getX() + (width - iconSize) / 2;
             int iy = getY() + (height - iconSize) / 2;
@@ -186,7 +231,7 @@ final class XCWidgets {
     }
 
     /** Tiny stacked + / - stepper button placed immediately beside a number box. */
-    static final class StepButton extends AbstractWidget {
+    static final class StepButton extends XCWidget {
         private final boolean plus;
         private final Runnable onPress;
 
@@ -204,9 +249,9 @@ final class XCWidgets {
         }
 
         @Override
-        protected void extractWidgetRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float a) {
-            int fill = !active ? FILL_DISABLED : (isHoveredOrFocused() ? FILL_SLATE_HOVER : FILL_SLATE);
-            int border = isHoveredOrFocused() && active ? BORDER_CYAN : BORDER_DARK;
+        protected void renderWidget(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+            int fill = !active ? FILL_DISABLED : (hoveredOrFocused() ? FILL_SLATE_HOVER : FILL_SLATE);
+            int border = hoveredOrFocused() && active ? BORDER_CYAN : BORDER_DARK;
             g.fill(getX() + 1, getY() + 1, getX() + width - 1, getY() + height - 1, fill);
             g.outline(getX(), getY(), width, height, border);
             int cx = getX() + width / 2;
@@ -226,7 +271,7 @@ final class XCWidgets {
     }
 
     /** Compact WaterFrames-style checkbox: crisp dark square with pixel check + text label. */
-    static final class Checkbox extends AbstractWidget {
+    static final class Checkbox extends XCWidget {
         private final Font font;
         private final int checkColor;
         private final Consumer<Boolean> onChange;
@@ -255,10 +300,10 @@ final class XCWidgets {
         }
 
         @Override
-        protected void extractWidgetRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float a) {
+        protected void renderWidget(GuiGraphicsExtractor g, int mouseX, int mouseY) {
             int boxY = getY() + (height - 9) / 2;
             int boxFill = checked ? 0xFF1F384F : 0xFF4A5360;
-            int border = isHoveredOrFocused() ? BORDER_CYAN : BORDER_DARK;
+            int border = hoveredOrFocused() ? BORDER_CYAN : BORDER_DARK;
             g.fill(getX() + 1, boxY + 1, getX() + 8, boxY + 8, boxFill);
             g.outline(getX(), boxY, 9, 9, border);
             if (checked) {
@@ -268,7 +313,7 @@ final class XCWidgets {
                 g.fill(getX() + 5, boxY + 3, getX() + 6, boxY + 5, checkColor);
                 g.fill(getX() + 6, boxY + 2, getX() + 7, boxY + 4, checkColor);
             }
-            int textColor = isHoveredOrFocused() ? 0xFFFFFFFF : (checked ? 0xFFE6F4FF : 0xFFB8C7D6);
+            int textColor = hoveredOrFocused() ? 0xFFFFFFFF : (checked ? 0xFFE6F4FF : 0xFFB8C7D6);
             g.text(font, getMessage(), getX() + 13, getY() + (height - 8) / 2, textColor, true);
         }
 
@@ -279,7 +324,7 @@ final class XCWidgets {
     }
 
     /** WaterFrames-style horizontal slider bar snapped to 0° / 90° / 180° / 270°. */
-    static final class RotationBar extends AbstractWidget {
+    static final class RotationBar extends XCWidget {
         private final Font font;
         private final IntConsumer onChange;
         private int value;
@@ -318,9 +363,9 @@ final class XCWidgets {
         }
 
         @Override
-        protected void extractWidgetRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float a) {
-            int trackFill = isHoveredOrFocused() ? FILL_CONTROL_HOVER : FILL_CONTROL;
-            int border = isHoveredOrFocused() ? BORDER_CYAN : BORDER_DARK;
+        protected void renderWidget(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+            int trackFill = hoveredOrFocused() ? FILL_CONTROL_HOVER : FILL_CONTROL;
+            int border = hoveredOrFocused() ? BORDER_CYAN : BORDER_DARK;
             drawBevel(g, getX(), getY(), width, height, trackFill, border);
             // Active progress bar + thumb notch (WaterFrames style).
             int innerW = width - 2;
@@ -345,7 +390,7 @@ final class XCWidgets {
     }
 
     /** Crisp segmented bar (used for Fit Mode and Move Step). */
-    static final class SegmentBar<T> extends AbstractWidget {
+    static final class SegmentBar<T> extends XCWidget {
         private final Font font;
         private final List<T> values;
         private final Function<T, Component> labels;
@@ -385,10 +430,10 @@ final class XCWidgets {
         }
 
         @Override
-        protected void extractWidgetRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float a) {
+        protected void renderWidget(GuiGraphicsExtractor g, int mouseX, int mouseY) {
             int n = values.size();
             int hoverIdx = isHovered() ? indexAt(mouseX) : -1;
-            drawBevel(g, getX(), getY(), width, height, FILL_CONTROL, isHoveredOrFocused() ? BORDER_CYAN : BORDER_DARK);
+            drawBevel(g, getX(), getY(), width, height, FILL_CONTROL, hoveredOrFocused() ? BORDER_CYAN : BORDER_DARK);
             for (int i = 0; i < n; i++) {
                 int sx0 = getX() + 1 + (i * (width - 2)) / n;
                 int sx1 = getX() + 1 + ((i + 1) * (width - 2)) / n;
@@ -419,7 +464,7 @@ final class XCWidgets {
      * Iconic WaterFrames 3×3 directional pad: clicking any of the 8 outer arrow tiles nudges the frame along the
      * wall (including diagonals); clicking the center target reticle resets the offset back to {@code (0, 0)}.
      */
-    static final class MovePad extends AbstractWidget {
+    static final class MovePad extends XCWidget {
         private final BiConsumer<Integer, Integer> onNudge;
         private final Runnable onReset;
         private final Function<int[], Component> tooltipFor;
@@ -457,7 +502,7 @@ final class XCWidgets {
         }
 
         @Override
-        protected void extractWidgetRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float a) {
+        protected void renderWidget(GuiGraphicsExtractor g, int mouseX, int mouseY) {
             int hover = isHovered() ? cellAt(mouseX, mouseY) : -1;
             if (hover != lastHoverCell) {
                 lastHoverCell = hover;
@@ -505,7 +550,7 @@ final class XCWidgets {
      * WaterFrames-style top-right status indicator beside the Image/URL box. Displays the live loaded thumbnail with
      * a green frame when ready, or a crisp green ✔ / amber ? / red X icon, plus a hover tooltip explaining status.
      */
-    static final class StatusBadge extends AbstractWidget {
+    static final class StatusBadge extends XCWidget {
         enum Kind { READY, PENDING, INVALID }
 
         private Kind kind = Kind.READY;
@@ -528,7 +573,7 @@ final class XCWidgets {
         }
 
         @Override
-        protected void extractWidgetRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float a) {
+        protected void renderWidget(GuiGraphicsExtractor g, int mouseX, int mouseY) {
             int border = switch (kind) {
                 case READY -> 0xFF66E89C;
                 case PENDING -> 0xFFFFD27A;
