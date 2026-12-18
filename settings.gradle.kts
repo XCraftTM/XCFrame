@@ -26,7 +26,7 @@ stonecutter {
     create(rootProject) {
         vcsVersion = "26.3"
         branch("fabric") {
-            versions("26.3", "26.4")
+            versions("26.3", "26.4", "26.4.1")
         }
     }
 }

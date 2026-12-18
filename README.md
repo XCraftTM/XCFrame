@@ -21,7 +21,7 @@ Players using the optional **XCFrame Fabric client mod** see frames rendered in 
 | Side | Jar | Supported Versions & Dependencies |
 | --- | --- | --- |
 | **Server** | `XCFrame-Paper-<version>.jar` | **Paper 26.3+** (single JAR for 26.3, 26.4 & newer), Java 25, optional [PacketEvents](https://github.com/retrooper/packetevents) 2.15+ (for vanilla map fallback) |
-| **Client** *(optional)* | `XCFrame-Fabric-<version>+<mc>.jar` | **Minecraft 26.3 / 26.4**, Fabric Loader 0.20.1+, [Fabric API](https://modrinth.com/mod/fabric-api), optional [Mod Menu](https://modrinth.com/mod/modmenu) |
+| **Client** *(optional)* | `XCFrame-Fabric-<version>+<mc>.jar` | **Minecraft 26.3 / 26.4 / 26.4.1**, Fabric Loader 0.20.1+, [Fabric API](https://modrinth.com/mod/fabric-api), optional [Mod Menu](https://modrinth.com/mod/modmenu) |
 
 ## Installation
 
@@ -32,10 +32,10 @@ Players using the optional **XCFrame Fabric client mod** see frames rendered in 
 3. Start the server once to generate `plugins/XCFrame/config.yml`, `messages_en.yml`, and `messages_de.yml`.
 4. Apply config changes any time with `/xcf reload`.
 
-### Client (Fabric 26.3 / 26.4 — optional for HD)
+### Client (Fabric 26.3 / 26.4 / 26.4.1 — optional for HD)
 
-1. Install **Fabric Loader 0.20.1+** and **Fabric API** for your Minecraft version (`26.3` or `26.4`).
-2. Download the matching `XCFrame-Fabric-<version>+26.3.jar` or `XCFrame-Fabric-<version>+26.4.jar` from [Releases](https://github.com/XCraftTM/XCFrame/releases) into `.minecraft/mods/`.
+1. Install **Fabric Loader 0.20.1+** and **Fabric API** for your Minecraft version (`26.3`, `26.4`, or `26.4.1`).
+2. Download the matching `XCFrame-Fabric-<version>+26.3.jar`, `XCFrame-Fabric-<version>+26.4.jar`, or `XCFrame-Fabric-<version>+26.4.1.jar` from [Releases](https://github.com/XCraftTM/XCFrame/releases) into `.minecraft/mods/`.
 3. Press `U` (configurable under *Controls → XCFrame*) to open the upload screen, **Shift + Right-Click** any frame you can edit to open the live-preview editor, or use `/xcfclient config` / `/xcfclient status`.
 
 ## Commands
@@ -94,7 +94,7 @@ The embedded web server is **disabled by default** (`web.enabled: false`). To en
 
 ## Building
 
-Requires **Java 25**. `:common` and `:paper` build as standard modules; `:fabric` uses [Stonecutter](https://stonecutter.kikugie.dev/) for multi-version Fabric builds (`26.3` and `26.4`).
+Requires **Java 25**. `:common` and `:paper` build as standard modules; `:fabric` uses [Stonecutter](https://stonecutter.kikugie.dev/) for multi-version Fabric builds (`26.3`, `26.4`, and `26.4.1`).
 
 ```bash
 ./gradlew build
@@ -104,6 +104,7 @@ Output JARs are written to:
 - `paper/build/libs/XCFrame-Paper-<version>.jar`
 - `fabric/build/libs/XCFrame-Fabric-<version>+26.3.jar`
 - `fabric/build/libs/XCFrame-Fabric-<version>+26.4.jar`
+- `fabric/build/libs/XCFrame-Fabric-<version>+26.4.1.jar`
 
 `./gradlew :paper:deployTestServer` copies the Paper JAR into `testserver/plugins/`.
 
